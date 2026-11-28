@@ -1,3 +1,10 @@
+---
+name: course-ripper
+description: Use when generating or adapting a course or curriculum that
+  targets the skool single-file course template — from a topic, a table
+  of contents, or owned course material.
+---
+
 # course-ripper
 
 **A curriculum generator: give it a topic, a table of contents, or a whole existing course's material — it researches what's needed and produces a complete course that drops straight into the skool template.**

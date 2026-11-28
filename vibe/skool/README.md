@@ -38,7 +38,7 @@ documentation: each page explains and demonstrates a piece of the format.
 No build, no server, no network — works from `file://`, offline, forever.
 
 **Need a course generated?** This template ships with a companion skill:
-[`skills/course-ripper.md`](../skills/course-ripper.md) — hand it a topic, a
+[`skills/course-ripper/SKILL.md`](../skills/course-ripper/SKILL.md) — hand it a topic, a
 table of contents, or your own course material (slides, notes, a whole
 instructor-led week) and it researches, drafts and audits a `COURSE` object
 that pastes straight into the markers above.

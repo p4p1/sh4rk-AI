@@ -14,7 +14,10 @@ One repo for all the AI things I make:
    thorough README. pentest helpers, webshells, tmux tricks, browser
    tunnels — whatever the AI and I felt like building that day.
  - **`skills/`** — AI skills: system prompts / agent definitions I write and
-   reuse, like `report-writter.md` (a senior pentester report-writer agent).
+   reuse, like `report-writer` (a senior pentester report-writer agent) and
+   `course-ripper` (a curriculum generator for the `skool` template). one
+   folder per skill — `SKILL.md` + a README rundown — auto-loaded by
+   opencode via `opencode.json`.
  - **`template/`** — `master_prompt.md`, the canonical template every new
    skill is built from.
  - **`res/`** — logo and friends.

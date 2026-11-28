@@ -1,3 +1,10 @@
+---
+name: report-writer
+description: Use when writing or reviewing red team / pentest engagement
+  reports — executive summaries, technical findings, CVSS/GRC mappings,
+  remediation plans.
+---
+
 # report-writer
 
 **A report writing skill for red teaming reports and pentest**
