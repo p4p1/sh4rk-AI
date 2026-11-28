@@ -1,6 +1,6 @@
 # report-writer
 
-**A report writer agent for red teaming reports and pentest**
+**A report writing skill for red teaming reports and pentest**
 
 ## Context
 

@@ -32,4 +32,5 @@ an AI actually charges to turn a conversation into a working tool.
 | [`vibe/ilo-probe`](vibe/ilo-probe/) | 0.14$ | lockout-safe unauthenticated HPE iLO fleet recon |
 | [`vibe/tmux-foumri`](vibe/tmux-foumri/) | 0.65$ | full-fidelity tmux scrollback archiver |
 | [`vibe/undertow`](vibe/undertow/) | 3.35$ | invisible extension + native host that drags a reverse SOCKS5 tunnel to your chisel server |
-| **Total** | **4.53$** | |
+| [`vibe/skool`](vibe/skool/) | 0.73$ | single-file course template — paste an AI-generated course in, get TOC + progress + session memory + checklist export out |
+| **Total** | **5.26$** | |

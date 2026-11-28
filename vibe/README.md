@@ -1,3 +1,3 @@
-# vibez
+# vibe projects
 
-All of the vibecoded code <3
+All of the vibecoded projects code <3
