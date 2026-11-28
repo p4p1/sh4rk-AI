@@ -11,6 +11,7 @@ Personal playground repo for AI stuff. No real objective — master prompts, AI 
 | `vibe/` | Vibecoded tools. One folder per tool, each with its own `README.md` + source. Existing: `aspx-webshell`, `ilo-probe`, `tmux-foumri`, `undertow`, `skool`. |
 | `courses/` | Finished interactive courses, built by `skills/course-ripper` against the `vibe/skool` template. One folder per course: single-file course HTML + thorough `README.md`. Version-pinned when the content tracks one exact product version — `p3ng0s-v1-tutorial` covers the p3ng0s.iso currently online; if that OS ever ships a V2, it gets a new folder, not an edit. |
 | `res/` | Logo and other assets. |
+| `tools/` | Session helpers for AI work: bot-proof web search (`tools/search.py`), URL status checker, skool course splicer + schema audit. See `tools/README.md`. |
 | `claude/` | **Gitignored personal backup folder. Ignore it entirely. Do not read, edit, or reference anything in there.** |
 
 ## Content domain
