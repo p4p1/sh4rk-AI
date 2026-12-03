@@ -43,6 +43,9 @@ progress tracking, session memory, exportable master checklist. Courses
 that track a product get version-pinned folders; a new version of the
 product is a new course, not an edit:
 
+**[Read them online](https://p4p1.github.io/sh4rk-AI/)** — the course
+picker is live on GitHub Pages.
+
 | Course | What it covers |
 |---|---|
 | [`docs/p3ng0s-v1-tutorial`](docs/p3ng0s-v1-tutorial/) | the p3ng0s.iso currently online, end to end — building the .iso, flashing, the LOOT partition boot modes, os_killer, the rice. 18 modules + a 29-item exportable runbook, dressed in the wiki's own palette |
