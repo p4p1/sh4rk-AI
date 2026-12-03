@@ -50,6 +50,7 @@ picker is live on GitHub Pages.
 |---|---|
 | [`docs/p3ng0s-v1-tutorial`](docs/p3ng0s-v1-tutorial/) | the p3ng0s.iso currently online, end to end — building the .iso, flashing, the LOOT partition boot modes, os_killer, the rice. 18 modules + a 29-item exportable runbook, dressed in the wiki's own palette |
 | [`docs/mobile-owasp-top-10`](docs/mobile-owasp-top-10/) | the OWASP Mobile Top 10 (2016, M1–M10) the pentest way — exploit it, explain why it exists, fix it, then read it in a report. 17 modules incl. a deep SSL-pinning bypass duo (Frida/objection), APK static reversing, and an expandable sample report finding on every vuln page. 26-item exportable checklist |
+| [`docs/citrix-pentest`](docs/citrix-pentest/) | the full Citrix engagement edge to estate — the NetScaler RCE family (2019-19781 through the 2026 zero-day wave, Citrix Bleed included, NVD-verified), Gateway spraying, StoreFront enumeration with citronx, published-app breakouts, VDA posture, the Get-Broker* PowerShell SDK and the AD pivot. 12 modules + a 29-item exportable engagement checklist |
 
 ## The vibe tax
 
