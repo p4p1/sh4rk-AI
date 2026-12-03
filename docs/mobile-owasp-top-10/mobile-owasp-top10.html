@@ -1,0 +1,2008 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #c9a84c;
+  --accent2:   #7d9fb5;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg:       #f6f4ef;
+  --bg2:      #efece4;
+  --bg3:      #e6e2d7;
+  --bg-hover: #ddd8cb;
+  --border:    #d3cec1;
+  --text:      #33372e;
+  --text-dim:  #75796d;
+  --text-hi:   #1b1f16;
+  --accent:    #8a6d1f;
+  --accent2:   #4c6879;
+  --danger:    #b03a3a;
+  --success:   #2e7050;
+  --pre-fg:    #4c6879;
+  --btn-primary-fg: #fff;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'owasp-mobile-top10',
+  label: 'MOBILE PENTEST',
+  title: 'OWASP Mobile Top 10 — Exploit It, Explain It, Report It',
+  theme: {
+    accent:  '#007acc',                       // VS Code blue — buttons, nav, TOC numbers
+    accent2: '#4ec9b0',                       // IntelliSense teal — info callouts, tags, table heads
+    dark:    { accent: '#3c9ae8' },           // a touch brighter for dark IDE backgrounds
+    light:   { accent: '#005a9e', accent2: '#0f7b68' }  // official darker variants for light mode
+  },
+  modules: [
+    {
+      id: 'mobile-lab',
+      section: 'LAB SETUP',
+      title: 'The mobile pentest lab',
+      sub: 'Emulator vs rooted device, the full tool map, and deliberately vulnerable targets to practice on — everything runs on your machine, against apps built to be broken.',
+      content: `
+<p>Every technique in this course assumes you can do three things to an Android app: <strong>see its traffic</strong>, <strong>read its code</strong>, and <strong>mess with it at runtime</strong>. This page builds the machine that makes all three possible. Everything here is lab-oriented: deliberately vulnerable apps, your own emulator or device, your own Burp instance. The same techniques against a target you are not authorized to test are a crime — this course assumes authorized engagements and labs only.</p>
+
+<div class="section-head">Device: emulator or rooted phone?</div>
+<p>An <strong>Android Studio AVD emulator</strong> is the default recommendation: free, disposable, and easy to root. One rule matters above all others: use an image <strong>without</strong> the Google Play flavor. Choose a <em>Vanilla</em> or <em>Google APIs</em> image — Google Play images are production-locked and will fight you on root and debug access. A rooted physical device (e.g. a Pixel with Magisk) is a great second machine, especially for testing apps that behave differently on real hardware.</p>
+
+<div class="section-head">The tool map</div>
+<table>
+  <thead><tr><th>Tool</th><th>Job</th><th>Where</th></tr></thead>
+  <tbody>
+    <tr><td>Burp Suite</td><td>Intercept, inspect and replay the app's HTTP(S) traffic</td><td><a href="https://portswigger.net/burp/documentation/desktop/mobile/config-android-device">portswigger.net</a></td></tr>
+    <tr><td>adb (platform-tools)</td><td>Talk to the device: install, pull files, shells</td><td><a href="https://developer.android.com/studio/releases/platform-tools">developer.android.com</a></td></tr>
+    <tr><td>jadx</td><td>Decompile the APK back to readable Java</td><td><a href="https://github.com/skylot/jadx">github.com/skylot/jadx</a></td></tr>
+    <tr><td>apktool</td><td>Decode the manifest and resources, rebuild/repackage</td><td><a href="https://apktool.org/">apktool.org</a></td></tr>
+    <tr><td>MobSF</td><td>Automated static + dynamic first pass on an APK</td><td><a href="https://github.com/MobSF/Mobile-Security-Framework-MobSF">github.com/MobSF</a></td></tr>
+    <tr><td>apkleaks</td><td>URIs, secrets and endpoints ripped out of an APK</td><td><a href="https://github.com/dwisiswant0/apkleaks">github.com/dwisiswant0</a></td></tr>
+    <tr><td>Frida + frida-tools</td><td>Runtime instrumentation: hook methods, kill pinning</td><td><a href="https://frida.re/">frida.re</a></td></tr>
+    <tr><td>objection</td><td>Frida with a friendly REPL built on top</td><td><a href="https://github.com/sensepost/objection">github.com/sensepost/objection</a></td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">Targets you are allowed to break</div>
+<ul>
+  <li><a href="https://mas.owasp.org/crackmes/Android/">OWASP MAS crackmes</a> — the official UnCrackable apps (L1–L4), Digitalbank, DodoVulnerableBank and more, used as worked examples throughout the <a href="https://mas.owasp.org/MASTG/0x05b-Android-Security-Testing/">MASTG</a>.</li>
+  <li><a href="https://github.com/dineshshetty/Android-InsecureBankv2">InsecureBankv2</a> — a deliberately vulnerable banking app covering most of the Top 10, with a bundled server.</li>
+  <li><a href="https://github.com/httptoolkit/android-ssl-pinning-demo">android-ssl-pinning-demo</a> — a demo app that only does certificate pinning; perfect for practicing the bypass modules.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">RULE ZERO</div>
+  Pinning bypass, runtime hooking and traffic interception are engagement techniques. Point them at apps you own, apps you are contracted to test, or purpose-built vulnerable apps. Anything else is unauthorized access.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">SETUP ORDER</div>
+  Build the lab in this order: emulator first, Burp proxying + CA cert second, Frida last. Each layer depends on the one before it, and the next three pages walk that exact sequence.
+</div>
+`
+    },
+    {
+      id: 'burp-android-ca',
+      section: 'LAB SETUP',
+      title: 'Burp + Android: proxying & the CA cert problem',
+      sub: 'Wire the device through Burp, then understand why Android 7 broke every beginner tutorial — user CA store vs system CA store.',
+      content: `
+<p>Getting Burp to see an Android app's traffic is a two-part job: point the device's Wi-Fi proxy at Burp, then make the device trust the proxy's TLS certificate. Part one is five minutes. Part two is where beginners burn days, because Android 7 (Nougat) changed the trust model and most tutorials older than that are simply wrong.</p>
+
+<div class="section-head">Part 1 — Proxy through Burp</div>
+<ol>
+  <li>In Burp: <strong>Settings → Tools → Proxy → Proxy Listeners → Add</strong>, bind to an available port on <strong>All interfaces</strong>.</li>
+  <li>On the device: Wi-Fi settings → edit your network → advanced → proxy <strong>manual</strong>, hostname = your computer's IP, port = the listener port. On an emulator you may need to set the proxy in the emulator settings instead of the guest Wi-Fi.</li>
+</ol>
+<p>This is exactly the flow in <a href="https://portswigger.net/burp/documentation/desktop/mobile/config-android-device">PortSwigger's official Android config guide</a> — keep it bookmarked as the canonical reference.</p>
+
+<div class="section-head">Part 2 — The CA certificate</div>
+<p>Export Burp's CA from <strong>Settings → Tools → Proxy → Import / export CA certificate → DER format</strong>, then get the device to trust it. Here is the trap:</p>
+<ul>
+  <li>Installing the cert through device settings puts it in the <strong>user CA store</strong>. The browser will now happily proxy through Burp…</li>
+  <li>…but since <a href="https://blog.nviso.eu/2017/12/22/intercepting-https-traffic-from-apps-on-android-7-using-magisk-burp/">Android 7</a>, <em>apps target the system store only</em> by default. Your app's traffic still shows nothing — the app silently refuses the user-installed CA.</li>
+</ul>
+<p>The fix is to get Burp's CA into the <strong>system store</strong>. On Android 7–13 that lives at <code>/system/etc/security/cacerts</code>; on Android 14+ the cacerts moved under <code>/apex/com.android.conscrypt/cacerts/</code>, which broke the old manual copy tricks and made tooling matter more (background: <a href="https://httptoolkit.com/blog/android-14-install-system-ca-certificate/">HTTP Toolkit's Android 14 write-up</a>).</p>
+
+<div class="section-head">The clean way: a Magisk module</div>
+<p>Install the CA cert normally as a user certificate, then flash <a href="https://github.com/NVISOsecurity/AlwaysTrustUserCerts">AlwaysTrustUserCerts</a> (Magisk/KernelSU module) and reboot. It mirrors all user certs into the system store for you, handles the conscrypt/APEX layout on modern Androids, and works from Android 7 through 16. Install-as-user → reboot → done.</p>
+<p>Prefer video walkthroughs? <a href="https://www.youtube.com/watch?v=Q58FCIOnCcs">The Easiest Way to Get Burp Suite Working on Android 14 (Securitya)</a> and <a href="https://www.youtube.com/watch?v=nQNuzLjY4pQ">Installing Burp CA Certificate As System With Magisk Module (Just Mobile Security)</a> both cover this exact flow.</p>
+
+<div class="callout warn">
+  <div class="c-label">SANITY CHECK</div>
+  Browser traffic shows in Burp but the app's doesn't? That's not a Burp problem. In order of likelihood: app trusts system store only (fix above), the app uses a Network Security Config restricting trust, or the app pins certificates — the next two pages.
+</div>
+
+<div class="callout info">
+  <div class="c-label">HORIZON</div>
+  Newer Androids keep tightening this: Android 14 moved cacerts into APEX, and <a href="https://httptoolkit.com/blog/android-17-certificate-transparency/">Android 17 enables certificate transparency</a> with consequences for custom CAs. The Magisk-module route is the one that keeps up so you don't have to.
+</div>
+`
+    },
+    {
+      id: 'ssl-pinning-part-1',
+      section: 'LAB SETUP',
+      title: 'SSL pinning deep dive I: concepts & detection',
+      sub: 'What pinning is, why banking apps ship it, the three pinning families — and how to tell a pinning failure from every other proxy error before you touch Frida.',
+      content: `
+<p>Certificate pinning is the single most common reason mobile pentests stall in week one. The app connects, rejects your Burp certificate, and shows you nothing — no error on screen, no request in the proxy. Before you can defeat it you need to know exactly what it is and how to recognize it, because half of "SSL pinning problems" are actually misconfigured CAs or proxies.</p>
+
+<div class="section-head">What pinning actually is</div>
+<p>By default an app trusts any certificate signed by a CA in the device's system store — which, after the previous module, includes your Burp CA. A <strong>pinned app</strong> goes further: it hard-codes (or checks at runtime) the exact certificate, public key, or CA it will accept, and drops the connection if the presented cert doesn't match. Your Burp CA is signed by you, not by the pinned issuer — so the TLS handshake dies.</p>
+<p>Apps pin because it defends against hostile networks and rogue CAs — a real risk for banking and high-value targets. It is also, as <a href="https://httptoolkit.com/blog/frida-certificate-pinning/">HTTP Toolkit's pinning guide</a> argues, mostly security theater against a device owner: Google's own docs now <a href="https://developer.android.com/training/articles/security-ssl">recommend against</a> pinning because a rotation mistake can brick the app's connectivity. It's rarer than it used to be — but when you hit it, you hit it hard.</p>
+
+<div class="section-head">The three pinning families</div>
+<table>
+  <thead><tr><th>Family</th><th>How it looks</th><th>Difficulty</th></tr></thead>
+  <tbody>
+    <tr><td>Declarative: Network Security Config</td><td><code>pin-set</code> blocks in the manifest's <code>networkSecurityConfig</code> XML</td><td><span class="tag green">EASY</span></td></tr>
+    <tr><td>Library-level: Java/Kotlin code</td><td>OkHttp <code>CertificatePinner</code>, custom <code>X509TrustManager</code>, permissive <code>HostnameVerifier</code> overrides</td><td><span class="tag amber">MEDIUM</span></td></tr>
+    <tr><td>Native / custom TLS stacks</td><td>Flutter's BoringSSL, Facebook's fizz, native code doing its own verification</td><td><span class="tag red">HARD</span></td></tr>
+  </tbody>
+</table>
+<p>You don't need to know which one you're facing to start — the standard bypass scripts cover all Java-level families — but the family determines what happens when the script <em>doesn't</em> work. More on that in the next page.</p>
+
+<div class="section-head">Detection: read your proxy like a mechanic</div>
+<ul>
+  <li><strong>Nothing arrives in Burp at all, browser works</strong> → CA trust problem (previous module), not pinning.</li>
+  <li><strong>TLS handshake attempts appear, then die with no HTTP request sent</strong> → classic pinning rejection. Burp logs the client connecting and immediately dropping — that's the app inspecting your cert and refusing.</li>
+  <li><strong>App crashes or shows a network error the moment it launches</strong> → pinning enforcement, sometimes paired with root/frida detection.</li>
+  <li><strong>One specific host refuses while other traffic flows</strong> → selective pinning: the app pins only its sensitive endpoints.</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">PRACTICE TARGET</div>
+  Install the <a href="https://github.com/httptoolkit/android-ssl-pinning-demo">android-ssl-pinning-demo</a> app (package <code>tech.httptoolkit.pinning_demo</code>, APK on its releases page). It does nothing except pin — perfect for watching the failure signature, guilt-free.
+</div>
+
+<div class="callout info">
+  <div class="c-label">MASTG CROSS-REF</div>
+  OWASP's testing guide covers the full theory: <a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-NETWORK/MASTG-KNOW-0015/">certificate pinning knowledge page</a> and <a href="https://mas.owasp.org/MASTG/tests/android/MASVS-NETWORK/MASTG-TEST-0022/">Testing Custom Certificate Stores and Certificate Pinning</a>. Read those when you want the complete methodology, not just the bypass.
+</div>
+`
+    },
+    {
+      id: 'ssl-pinning-part-2',
+      section: 'LAB SETUP',
+      title: 'SSL pinning deep dive II: Frida bypass & troubleshooting',
+      sub: 'frida-server install, objection one-liner, the universal unpinning scripts, and the troubleshooting matrix for when the app crashes or the script just does nothing.',
+      content: `
+<p>Frida is a dynamic instrumentation toolkit: inject JavaScript into a running process and rewrite its methods at runtime. If an app contains code that checks a certificate, Frida can find that code and make it do nothing instead. <em>In theory</em> Frida defeats any pinning; in practice it comes down to whether your script knows the exact APIs the app pins with — so this page is about getting the tooling running, then diagnosing what didn't work.</p>
+
+<div class="section-head">Step 1 — frida-server on the device</div>
+<p>From the <a href="https://frida.re/docs/android/">official Frida Android docs</a>:</p>
+<pre>
+adb shell getprop ro.product.cpu.abilist   # device CPU type
+# grab the matching frida-server-&lt;version&gt;-android-&lt;arch&gt;.xz from
+# https://github.com/frida/frida/releases
+unxz frida-server.xz
+adb root                                    # or prefix commands with su -c
+adb push frida-server /data/local/tmp/
+adb shell "chmod 755 /data/local/tmp/frida-server"
+adb shell "/data/local/tmp/frida-server &amp;"
+</pre>
+<p>On your workstation: <code>pip install frida-tools</code>, then smoke-test with <code>frida-ps -U</code> — a process list means the pairing works. Two classic failure points: wrong architecture download (silent crash), and production images refusing <code>adb root</code> (use <code>su -c</code> instead). If an app detects the server, rename the binary or move it — the default path is a known signature.</p>
+
+<div class="section-head">Step 2 — The bypasses, easiest first</div>
+<p><strong>objection (one-liner):</strong> objection wraps Frida in a REPL with pre-written bypass hooks.</p>
+<pre>
+objection -g com.example.app explore
+# then inside the session:
+android sslpinning disable
+</pre>
+<p>Keep the app running and trigger network traffic after running it — hooks attach to methods as the app calls them.</p>
+<p><strong>Universal Frida scripts (when objection isn't enough):</strong> the maintained set is <a href="https://github.com/httptoolkit/frida-interception-and-unpinning">httptoolkit/frida-interception-and-unpinning</a>. Grab <code>config.js</code> (paste your proxy's CA into <code>CERT_PEM</code>, set <code>DEBUG_MODE</code> to watch hooks fire) and run:</p>
+<pre>
+frida -U -f com.example.app \\
+  -l ./config.js \\
+  -l ./native-tls-hook.js \\
+  -l ./android/android-certificate-unpinning.js \\
+  -l ./android/android-certificate-unpinning-fallback.js
+</pre>
+<p>It hooks every known Java pinning API, with a fallback script that auto-patches obfuscated implementations. The classic <a href="https://codeshare.frida.re/@pcipolloni/universal-android-ssl-pinning-bypass-with-frida/">pcipolloni universal script</a> is the older ancestor of all of these and still worth knowing. Non-rooted device? Same idea via <a href="https://frida.re/docs/gadget/">frida-gadget</a>: repackage the APK with a gadget library so it loads Frida on launch.</p>
+
+<div class="section-head">The troubleshooting matrix</div>
+<table>
+  <thead><tr><th>Symptom</th><th>Diagnosis</th><th>Move</th></tr></thead>
+  <tbody>
+    <tr><td>frida-ps -U shows nothing</td><td>frida-server not running / wrong arch</td><td>Re-download for the exact ABI, rerun as root</td></tr>
+    <tr><td>App crashes on launch with Frida attached</td><td>Anti-Frida / root detection</td><td>Rename frida-server, attach late (<code>-f</code> off, spawn manually), hook the detection method itself</td></tr>
+    <tr><td>Script loads, traffic still pinned</td><td>Native / non-Java pinning</td><td>Add <code>native-tls-hook.js</code>; look for custom TLS stacks</td></tr>
+    <tr><td>Flutter app ignores everything</td><td>Flutter compiles BoringSSL into native code</td><td>Practice on the <a href="https://mas.owasp.org/MASTG/apps/android/MASTG-APP-0017/">Disable-flutter-tls-verification crackme</a> — MASTG's dedicated Flutter-pinning challenge</td></tr>
+    <tr><td>Facebook / Instagram family</td><td>Custom TLS (fizz), scripts don't apply</td><td>Not worth the fight on an engagement; note it and test server-side</td></tr>
+    <tr><td>Traffic appears then errors mid-session</td><td>Secondary pinning on a sensitive endpoint</td><td>Re-run the script, watch DEBUG_MODE output for which check fires</td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <div class="c-label">REMEMBER THE STACK</div>
+  A pinning bypass only helps if the rest of the chain is up: proxy configured on the device, CA trusted in the store the app reads, <em>then</em> pinning defeated. Debug the layers in order — that's 90% of "Frida doesn't work".
+</div>
+`
+    },
+    {
+      id: 'apk-static-reversing',
+      section: 'STATIC RECON',
+      title: 'APK reversing: finding vulns statically',
+      sub: 'apktool, jadx, MobSF and apkleaks — the read-only workflow that finds half the Top 10 before the app ever runs.',
+      content: `
+<p>Dynamic analysis (Burp, Frida) tells you what an app <em>does</em>; static analysis tells you what it <em>contains</em>. An APK is a ZIP of compiled code, resources and a manifest — and since most developers never expect anyone to read it, the juicy parts are usually sitting in plaintext. This is the module for <strong>general APK reversing: statically finding vulnerabilities</strong>, no execution required.</p>
+
+<div class="section-head">The workflow</div>
+<ol>
+  <li><strong>Automated first pass.</strong> Drop the APK into <a href="https://github.com/MobSF/Mobile-Security-Framework-MobSF">MobSF</a> — it flags manifest issues, weak crypto, insecure settings, and gives you a map of the app. Or run <a href="https://github.com/dwisiswant0/apkleaks">apkleaks</a> for a fast URI/secret sweep.</li>
+  <li><strong>Manifest review with <a href="https://apktool.org/">apktool</a>.</strong> <code>apktool d app.apk</code> gives you the decoded manifest and resources. This file is pure gold — see the red flags below.</li>
+  <li><strong>Code reading with <a href="https://github.com/skylot/jadx">jadx</a></strong> (<a href="https://mas.owasp.org/MASTG/tools/android/MASTG-TOOL-0018/">MASTG's primary decompiler</a>). <code>jadx-gui app.apk</code> decompiles to readable Java with full-text search — grep for keys, URLs, crypto.</li>
+</ol>
+
+<div class="section-head">Manifest red flags (check these every time)</div>
+<ul>
+  <li><code>android:debuggable="true"</code> — debug build shipped to prod; attach a debugger, read anything.</li>
+  <li><code>android:allowBackup="true"</code> — app data extractable via <code>adb backup</code>.</li>
+  <li><code>android:usesCleartextTraffic="true"</code> — HTTP allowed (hello, M3).</li>
+  <li>Exported components: activities, services, receivers, providers with <code>android:exported="true"</code> and no permission check — other apps (and you) can invoke them directly (hello, M1).</li>
+  <li>Over-broad permissions and custom permissions with <code>protectionLevel="normal"</code>.</li>
+</ul>
+
+<div class="section-head">The jadx hunt list</div>
+<ul>
+  <li><strong>Hardcoded secrets:</strong> search for <code>api_key</code>, <code>secret</code>, <code>password</code>, <code>Bearer </code>, long base64/hex constants — API keys, endpoints, dev credentials (M5/M10).</li>
+  <li><strong>Endpoints:</strong> every URL string reveals the API's shape — including the admin/dev ones the UI never shows (M10).</li>
+  <li><strong>Crypto:</strong> <code>Cipher.getInstance("AES/ECB</code>, <code>MD5</code>, <code>SHA1</code>, <code>SecretKeySpec</code> with a literal key (M5).</li>
+  <li><strong>Storage:</strong> <code>getSharedPreferences</code>, <code>openOrCreateDatabase</code>, <code>getExternalStorageDirectory</code> — where sensitive data will land unencrypted (M2).</li>
+  <li><strong>Auth gates:</strong> booleans like <code>isLoggedIn</code> checked client-side (M4), role checks in the app instead of the server (M6).</li>
+  <li><strong>WebView sins:</strong> <code>addJavascriptInterface</code>, <code>setJavaScriptEnabled(true)</code> plus file access (M1/M7).</li>
+</ul>
+
+<div class="callout">
+  <div class="c-label">OBFUSCATION = A FINDING TOO</div>
+  If jadx spits out clean, commented-looking class names, the app ships unobfuscated — that's M9 material by itself. Check <code>res/</code> for readable strings too: obfuscators often skip resources.
+</div>
+
+<ul class="checklist">
+  <li><input type="checkbox"> Ran MobSF on the APK and read the manifest findings</li>
+  <li><input type="checkbox"> Decoded with apktool and checked debuggable / allowBackup / exported / cleartext flags</li>
+  <li><input type="checkbox"> Hunted hardcoded secrets and hidden endpoints in jadx</li>
+  <li><input type="checkbox"> Noted crypto, storage and auth patterns for dynamic confirmation later</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">EXERCISE</div>
+  <a href="https://github.com/OWASP/mastg/raw/master/Crackmes/Android/Level_01/UnCrackable-Level1.apk">UnCrackable L1</a>: classic static reversing challenge — find the hidden secret in the code (and the anti-tamper checks) without running it. The full series scales up to L4.
+</div>
+`
+    },
+    {
+      id: 'm1-improper-platform-usage',
+      section: 'THE TOP 10',
+      title: 'M1 Improper Platform Usage',
+      sub: 'The app misuses Android\'s own security machinery — exported components, WebView sins, permissions nobody needs.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m1-improper-platform-usage">M1</a> covers misuse or non-use of the platform's security controls: not the app's own code being weak, but the app <em>failing to use Android correctly</em>. It maps to MASVS-PLATFORM — platform interaction.</p>
+
+<div class="section-head">The bug</div>
+<p>The AndroidManifest declares which components other apps can reach. Exporting a component without a permission check turns your app's internal machinery into a public API:</p>
+<pre>
+&lt;activity android:name=".AdminPanelActivity"
+          android:exported="true"/&gt;   &lt;!-- no permission, no check --&gt;
+</pre>
+<p>Same family: WebViews with JavaScript enabled plus file access, deep links that trust incoming intents, and permissions declared but never justified.</p>
+
+<div class="section-head">Exploiting it</div>
+<p>You don't need an exploit — you need <code>am</code>:</p>
+<pre>
+adb shell am start -n com.vuln.app/.AdminPanelActivity
+</pre>
+<p>If the admin screen opens without any authentication, the exported activity is a full auth bypass. For content providers, query them directly through the provider interface; for WebViews, poke the JS bridge and file access with crafted URLs. On an engagement, document exactly which component fires and what it exposes.</p>
+
+<div class="section-head">Why it exists</div>
+<p>Exported components are frequently required (launchers, push receivers, share targets) and developers export things "temporarily" during development. WebView flags get cargo-culted from old StackOverflow answers. Nobody reads the manifest as an attack surface — it's boilerplate to most teams.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Export only what the platform forces you to; protect the rest with <code>android:permission</code> and validate every input anyway (<a href="https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0052/">MASTG-BEST-0052</a>).</li>
+  <li>WebViews: disable JS/file access unless required, never expose sensitive bridges (<a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-PLATFORM/MASTG-KNOW-0018/">MASTG WebView knowledge</a>).</li>
+  <li>Deep links: verify hosts and validate parameters (<a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-PLATFORM/MASTG-KNOW-0019/">MASTG deep links</a>).</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M1
+  </div>
+  <div class="expand-body">
+    <p><strong>Exported Activity Exposes Administrative Function Without Authentication</strong> <span class="tag amber">MEDIUM</span> <span class="tag blue">CVSS 6.8 — AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The <code>AdminPanelActivity</code> component is declared <code>exported="true"</code> in the production manifest without requiring any permission. Any application installed on the device, or an attacker with ADB access, can launch it directly.</p>
+    <p><strong>Steps to reproduce:</strong></p>
+    <pre>adb shell am start -n com.vuln.app/.AdminPanelActivity</pre>
+    <p>The administrative interface opens with full functionality, no authentication performed.</p>
+    <p><strong>Impact:</strong> Unauthorized access to administrative features; bypass of the app's intended access control model. On shared or malware-infected devices this is directly exploitable by any co-installed app.</p>
+    <p><strong>Remediation:</strong> Remove the exported declaration unless strictly required by platform behavior; if required, protect with a signature-level permission and enforce server-side authorization on all admin actions.</p>
+    <p><strong>References:</strong> OWASP M1; MASVS-PLATFORM-2.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm2-insecure-data-storage',
+      section: 'THE TOP 10',
+      title: 'M2 Insecure Data Storage',
+      sub: 'Credentials, tokens and PII sleeping in plaintext: SharedPreferences, SQLite, logs and backups — pull them off the device and grep.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m2-insecure-data-storage">M2</a> is the assumption that "nobody can see the app's private files." On a rooted device — which is exactly what a pentest lab is — the filesystem is fully readable: databases, preferences, caches, logs, the lot. OWASP's own example is iGoat storing <code>Jason:pleasedontstoremebro!</code> in a plaintext <code>credentials.sqlite</code>. It maps to MASVS-STORAGE.</p>
+
+<div class="section-head">The bug</div>
+<pre>
+getSharedPreferences("session", MODE_PRIVATE)
+    .edit().putString("auth_token", token).apply();  // plaintext XML on disk
+</pre>
+<p>That token lands in <code>/data/data/com.vuln.app/shared_prefs/session.xml</code> — "private" means other <em>apps</em> can't read it, not that it's secret from the device owner or malware with root.</p>
+
+<div class="section-head">Exploiting it</div>
+<p>Log in, then go digging (rooted device or <code>run-as</code> on debuggable builds):</p>
+<pre>
+adb shell
+su
+cd /data/data/com.vuln.app
+grep -r "token" shared_prefs/ databases/ cache/ 2&gt;/dev/null
+sqlite3 databases/user.db ".tables" &amp;&amp; sqlite3 databases/user.db "select * from users;"
+</pre>
+<p>Extend the sweep: <code>adb backup</code> if <code>allowBackup="true"</code> (MASTG tests this as <a href="https://mas.owasp.org/MASTG/tests/android/MASVS-STORAGE/MASTG-TEST-0216/">MASTG-TEST-0216</a>), <code>adb logcat</code> for secrets printed to logs, external storage for world-readable files. InsecureBankv2 is a dedicated playground for exactly this flow.</p>
+
+<div class="section-head">Why it exists</div>
+<p>Developers equate "app-private directory" with "encrypted", which Android never promised. Proper encryption is real work: key storage (Keystore), migration, performance. Logs are even worse — debug logging of requests/tokens ships to production because nobody deletes it.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Store no secrets you don't need; prefer short-lived tokens over persisted ones.</li>
+  <li>Encrypt what must persist: <a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-STORAGE/MASTG-KNOW-0043/">Android Keystore</a> for keys, EncryptedSharedPreferences/SQLCipher for data.</li>
+  <li>Strip logging from release builds, set <code>allowBackup="false"</code>, exclude sensitive files from backups (<a href="https://mas.owasp.org/MASTG/tests/android/MASVS-STORAGE/MASTG-TEST-0287/">MASTG-TEST-0287</a> for the full checklist).</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M2
+  </div>
+  <div class="expand-body">
+    <p><strong>Session Token and User Credentials Stored Unencrypted on Device</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.4 — AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> After login, the app persists the bearer token in plaintext SharedPreferences and the username/password pair in an unencrypted SQLite database within the app data directory.</p>
+    <p><strong>Steps to reproduce:</strong> Authenticate in the app, then on a rooted device:</p>
+    <pre>cat /data/data/com.vuln.app/shared_prefs/session.xml
+sqlite3 /data/data/com.vuln.app/databases/user.db "select user, pass from credentials;"</pre>
+    <p>Both the token and the credentials are returned in cleartext.</p>
+    <p><strong>Impact:</strong> Any adversary with device access (lost/stolen device, forensic tooling, or malware running with elevated privileges) can extract valid session credentials and take over the account. Backup extraction is also possible since <code>allowBackup</code> is enabled.</p>
+    <p><strong>Remediation:</strong> Use EncryptedSharedPreferences backed by an Android Keystore key for token storage; do not persist passwords at all; disable backups for sensitive data; verify with MASTG-TEST-0287.</p>
+    <p><strong>References:</strong> OWASP M2; MASVS-STORAGE-1.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm3-insecure-communication',
+      section: 'THE TOP 10',
+      title: 'M3 Insecure Communication',
+      sub: 'Cleartext HTTP, lax TLS and missing certificate validation — the man-in-the-middle family you test from your own Burp seat.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m3-insecure-communication">M3</a> is about data in flight: credentials, tokens and PII crossing the network in ways an on-path attacker can read or alter. It maps to MASVS-NETWORK. Your Burp setup from the LAB SETUP section <em>is</em> the attack — the question is what the app lets you get away with.</p>
+
+<div class="section-head">The bug</div>
+<p>Three flavors, in declining order of embarrassment:</p>
+<ul>
+  <li><strong>Cleartext HTTP</strong> — <code>android:usesCleartextTraffic="true"</code> or plain <code>http://</code> endpoints. Login over HTTP is game over on any hostile network.</li>
+  <li><strong>Weak TLS</strong> — old protocols/ciphers accepted, or a <code>TrustManager</code> that accepts everything: <code>checkServerTrusted</code> with an empty body (the "make it work" hack that shipped).</li>
+  <li><strong>No certificate validation at all</strong> — the app does HTTPS but never verifies the hostname, so any cert works. MASTG tracks these as <a href="https://mas.owasp.org/MASTG/tests/android/MASVS-NETWORK/MASTG-TEST-0235/">cleartext configurations</a> and unsafe trust evaluation.</li>
+</ul>
+
+<div class="section-head">Exploiting it</div>
+<p>With the device proxied through Burp: browse the app's full flow and read what arrives. If requests appear <em>without</em> any CA tricks, the app was speaking cleartext or trusting everyone. Then tamper: flip a price or a parameter in Repeater and see if the server accepts it. On an engagement, also note requests that fail TLS downgrade — sometimes only the login endpoint is protected.</p>
+
+<div class="section-head">Why it exists</div>
+<p>Corporate proxies and old backends force people to disable validation "just for dev". The empty TrustManager is the most copied-and-pasted bad snippet in Android history. And cleartext is often a legacy server the app was never allowed to force onto TLS.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>HTTPS-only: <code>usesCleartextTraffic="false"</code> (default on modern targets — keep it), no http URLs.</li>
+  <li>Never override TrustManager/HostnameVerifier; if you must pin, do it via <a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-NETWORK/MASTG-KNOW-0014/">Network Security Config</a> rather than code.</li>
+  <li>Modern TLS only; validate on the server that clients can't downgrade.</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M3
+  </div>
+  <div class="expand-body">
+    <p><strong>Cleartext Transmission of Authentication Credentials</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.4 — AV:A/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The login request transmits the username and password in cleartext HTTP to the legacy endpoint <code>http://login.vuln-app.example</code> before the app switches to HTTPS for subsequent requests.</p>
+    <p><strong>Steps to reproduce:</strong> Configure the device proxy (no MITM certificate installation required for this issue), log in, and observe the request in the proxy HTTP history with full credentials in the query string/body.</p>
+    <p><strong>Impact:</strong> An attacker on the same network (rogue AP, ARP spoofing, hostile Wi-Fi) can capture valid credentials in transit.</p>
+    <p><strong>Remediation:</strong> Serve all endpoints over TLS only; remove <code>usesCleartextTraffic</code>; enforce HSTS on the API; send credentials in the body over HTTPS, never in URLs.</p>
+    <p><strong>References:</strong> OWASP M3; MASVS-NETWORK-1/2.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm4-insecure-authentication',
+      section: 'THE TOP 10',
+      title: 'M4 Insecure Authentication',
+      sub: 'Auth decided on the client: login gates and biometric prompts a Frida hook can turn into a single boolean flip.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m4-insecure-authentication">M4</a> is authentication done wrong from the client's side: trusting the app to decide who the user is, weak session handling, and biometric gates that gate nothing. It maps to MASVS-AUTH.</p>
+
+<div class="section-head">The bug</div>
+<pre>
+private boolean isUserVerified = false;   // set true after biometric prompt
+
+if (isUserVerified) {
+    showTransactions();                   // the "login"
+}
+</pre>
+<p>The biometric check runs in the app's own process. The app then trusts its own memory. Anything running inside the process — Frida — owns that memory.</p>
+
+<div class="section-head">Exploiting it</div>
+<p>Classic client-side auth bypass, two lines of Frida:</p>
+<pre>
+Java.perform(function () {
+    var cls = Java.use("com.vuln.app.LoginActivity");
+    cls.isUserVerified.value = true;      // flip the gate
+});
+</pre>
+<p>Or hook the biometric callback so <code>onAuthenticationSucceeded</code> always fires (<a href="https://mas.owasp.org/MASTG/tests/android/MASVS-AUTH/MASTG-TEST-0018/">MASTG biometric testing</a>). The pentest proof: the sensitive screen opens without any biometric or password presented. Second family: session handling — tokens that never expire, persist across logout, or are accepted by the server with no server-side session state (which merges into M6 when roles are involved).</p>
+
+<div class="section-head">Why it exists</div>
+<p>Client-side checks are easy to demo and demo well — the biometric prompt <em>looks</em> like security in a sprint review. Real server-side enforcement for every action costs an API redesign. So apps gate the UI and call it authentication.</p>
+
+<div class="callout">
+  <div class="c-label">PRINCIPLE</div>
+  The client authenticates <em>to</em> the server. The server authorizes <em>every</em> action. Anything the app "decides" locally is a UI hint, not a control — test it as such.
+</div>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Every sensitive action requires a valid server-verified token; the server rejects unauthenticated requests regardless of app state.</li>
+  <li>Bind biometrics to crypto: use Keystore keys invalidated on new biometric enrollment, not boolean flags.</li>
+  <li>Short-lived tokens, server-side revocation, re-authentication for sensitive operations (step-up auth).</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M4
+  </div>
+  <div class="expand-body">
+    <p><strong>Client-Side Biometric Authentication Bypass</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.1 — AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The app gates sensitive transaction history behind a biometric prompt, but the success decision is a local boolean (<code>isUserVerified</code>) in <code>LoginActivity</code>. The backend does not require step-up authentication for the corresponding API.</p>
+    <p><strong>Steps to reproduce:</strong> With Frida attached, force the flag true:</p>
+    <pre>Java.perform(function () {
+  Java.use("com.vuln.app.LoginActivity")
+      .isUserVerified.value = true;
+});</pre>
+    <p>The transaction screen unlocks with no biometric presented; the API call succeeds with the standard bearer token only.</p>
+    <p><strong>Impact:</strong> A local attacker (or malware with instrumentation capability) can access protected features without the user's biometrics. Combined with M2-class token theft, this extends to full account access on stolen devices.</p>
+    <p><strong>Remediation:</strong> Enforce step-up authentication server-side; replace boolean gates with Keystore-bound cryptographic operations (BiometricPrompt + CryptoObject); invalidate server sessions on sensitive actions.</p>
+    <p><strong>References:</strong> OWASP M4; MASVS-AUTH-2/3.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm5-insufficient-cryptography',
+      section: 'THE TOP 10',
+      title: 'M5 Insufficient Cryptography',
+      sub: 'Keys in source, ECB mode, MD5 — when the crypto is in the APK, the "encryption" is just obfuscation with extra steps.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m5-insufficient-cryptography">M5</a> is crypto that fails at its job: hardcoded keys, broken algorithms, wrong modes, homebrew ciphers. It maps to MASVS-CRYPTO. The core insight for developers: <strong>any key that lives in the APK is public</strong>. The APK is on every phone that runs your app, and jadx reads it like a magazine.</p>
+
+<div class="section-head">The bug</div>
+<pre>
+private static final String KEY = "MySuperSecretKey123";  // in the APK = public
+
+Cipher c = Cipher.getInstance("AES/ECB/PKCS5Padding");     // ECB: patterns leak
+c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(KEY.getBytes(), "AES"));
+</pre>
+<p>Three failures in five lines: hardcoded key, ECB mode, key shipped with the ciphertext. MASTG tracks all of these as dedicated tests — <a href="https://mas.owasp.org/MASTG/tests/android/MASVS-CRYPTO/MASTG-TEST-0212/">hardcoded keys</a> and <a href="https://mas.owasp.org/MASTG/tests/android/MASVS-CRYPTO/MASTG-TEST-0232/">broken modes</a>.</p>
+
+<div class="section-head">Exploiting it</div>
+<ol>
+  <li><strong>Find it statically</strong> (previous module): search jadx for <code>SecretKeySpec</code>, <code>getBytes</code>, string constants near Cipher usage.</li>
+  <li><strong>Extract the key</strong> — it's right there in the decompiled source.</li>
+  <li><strong>Decrypt offline</strong>: pull the encrypted blob from app storage (M2 skills), then replicate the algorithm in a script. ECB with a static key means you don't even need an IV.</li>
+</ol>
+
+<div class="section-head">Why it exists</div>
+<p>"We need encryption" turns into "AES with a key we control" because generating and protecting real keys is hard — Keystore, hardware backing, key rotation. Hardcoding the key checks the compliance checkbox and ships the risk. ECB is the default in too many tutorials, and MD5/SHA1 survive in integrations nobody wants to touch.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Never embed keys. Generate at runtime, store in <a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-STORAGE/MASTG-KNOW-0043/">Android Keystore</a> (hardware-backed where available).</li>
+  <li>AES-GCM (authenticated), never ECB; SHA-256+ for hashes; standards only — no custom ciphers.</li>
+  <li>For data at rest, prefer platform encrypted storage over rolling your own layer.</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M5
+  </div>
+  <div class="expand-body">
+    <p><strong>Hardcoded AES Key Enables Decryption of Locally Stored Data</strong> <span class="tag red">CRITICAL</span> <span class="tag blue">CVSS 8.2 — AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:L (illustrative)</span></p>
+    <p><strong>Description:</strong> The app encrypts stored user records with AES/ECB using a static key embedded in the class <code>com.vuln.app.CryptoUtil</code> (<code>MySuperSecretKey123</code>).</p>
+    <p><strong>Steps to reproduce:</strong> Decompile with jadx and locate the key constant; extract the encrypted database from app storage; decrypt records offline with the recovered key.</p>
+    <p><strong>Impact:</strong> The "encryption" provides no protection against an attacker with device access or a copy of the APK — all stored records (PII, transaction history) are recoverable. ECB additionally leaks plaintext structure.</p>
+    <p><strong>Remediation:</strong> Migrate to runtime-generated keys in the Android Keystore; use AES-GCM; remove the key constant from source; rotate any data previously protected with the exposed key.</p>
+    <p><strong>References:</strong> OWASP M5; MASVS-CRYPTO-1/2.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm6-insecure-authorization',
+      section: 'THE TOP 10',
+      title: 'M6 Insecure Authorization',
+      sub: 'The server never asks who you are: client-side role checks, hidden endpoints, and IDOR — swap an ID, become someone else.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m6-insecure-authorization">M6</a> is authentication's meaner sibling: the server knows <em>who</em> you are but fails to check <em>what you're allowed to do</em>. It maps to MASVS-AUTH (authorization side). On mobile this is where Burp earns its keep — the client shows you the API, the server shows you the respect it doesn't enforce.</p>
+
+<div class="section-head">The bug</div>
+<ul>
+  <li><strong>Client-side role checks:</strong> the app hides the admin menu for normal users — but the endpoints behind it are live.</li>
+  <li><strong>IDOR:</strong> <code>GET /api/v1/accounts/8823/transactions</code> — swap the account number, receive someone else's data. The ID is authorization.</li>
+  <li><strong>Hidden endpoints:</strong> admin/test APIs whose only protection is that the mobile UI never calls them.</li>
+</ul>
+
+<div class="section-head">Exploiting it</div>
+<p>All Burp, no Frida needed:</p>
+<ol>
+  <li><strong>Map</strong> every endpoint the app calls (walk the whole app; export Burp's sitemap).</li>
+  <li><strong>Replay with two accounts</strong> — a low-privileged victim and your own test account. Take a request for your data, replace the object IDs with the victim's, send from Repeater.</li>
+  <li><strong>Probe hidden surface</strong>: increment IDs, iterate roles in requests (<code>role=admin</code> in a body field is not a control), poke the admin endpoints you found in jadx (M10 overlap).</li>
+</ol>
+<p>A response with another user's data is the finding. Document with both accounts' evidence — before/after is what makes the report undeniable.</p>
+
+<div class="section-head">Why it exists</div>
+<p>The API was built for the app, and the app was trusted. "The UI doesn't expose that" is treated as access control. Object IDs are sequential and meaningful (IDs from the DB), making enumeration trivial. Server-side object-level authorization for <em>every</em> request is the boring, correct fix nobody enjoys building.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Deny by default: every endpoint checks the caller's rights server-side, every object access verifies ownership.</li>
+  <li>Prefer unguessable identifiers (UUIDs) — as defense in depth, never as the only control.</li>
+  <li>Role checks: derive role from the server-side session, never from request parameters.</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M6
+  </div>
+  <div class="expand-body">
+    <p><strong>Insecure Direct Object Reference in Transactions API</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.5 — AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:N/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The endpoint <code>GET /api/v1/accounts/&lt;accountNumber&gt;/transactions</code> does not verify that the authenticated session owns the requested account number.</p>
+    <p><strong>Steps to reproduce:</strong> Authenticate as low-privilege test user A; capture the transactions request for account 8823 (test user B's account, created for this test); replay it unchanged from Repeater. The full transaction history for B's account is returned.</p>
+    <p><strong>Impact:</strong> Horizontal privilege escalation at scale: account numbers are sequential, allowing enumeration and bulk extraction of other customers' financial records.</p>
+    <p><strong>Remediation:</strong> Implement object-level authorization on every server-side handler (verify session user owns the requested resource); migrate to non-sequential identifiers; add automated tests that replay requests across two users.</p>
+    <p><strong>References:</strong> OWASP M6; MASVS-AUTH-1.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm7-client-code-quality',
+      section: 'THE TOP 10',
+      title: 'M7 Client Code Quality',
+      sub: 'The sloppiness bucket: injection in content providers, dangerous JS bridges, and code patterns that turn untrusted input into code execution.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m7-client-code-quality">M7</a> (originally "Poor Code Quality") is the catch-all for code-level implementation bugs on the client: injection, unsafe deserialization, dangerous WebView bridges. It maps to MASVS-CODE. These bugs are classic input-handling failures — the mobile spin is where the untrusted input comes from (other apps, WebViews, providers) rather than a network request.</p>
+
+<div class="section-head">The bug</div>
+<p>Two mobile greatest hits:</p>
+<pre>
+// 1) Raw query building in a content provider
+Cursor c = db.rawQuery(
+    "SELECT * FROM messages WHERE sender='" + selectionInput + "'", null);
+
+// 2) The JS bridge to end all JS bridges
+webView.addJavascriptInterface(new Bridge(), "Android");
+// &lt; API 17 + WebView loading remote content = arbitrary Java via reflection
+</pre>
+<p>SQL injection in a content provider is reachable by any app on the device (via the provider interface) — the provider's URI is the injection point.</p>
+
+<div class="section-head">Exploiting it</div>
+<p>Find the provider and its exported status statically (manifest + jadx), then query it as another app would. In a lab, drozer — the classic Android exploitation framework for inter-app component testing — is built exactly for this. For WebView bridges, load controlled content into the affected WebView (M1 overlap) and call the interface from JS. Screenshots of the injected data going in and coming out are the evidence.</p>
+
+<div class="section-head">Why it exists</div>
+<p>These are the same mistakes as web SQLi and command injection — transplanted into code paths developers assume are internal. "Nobody calls this provider with hostile input, they'd have to write an app to do that." Yes. That's the attack.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Parameterized queries everywhere, including content providers (<a href="https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0039/">MASTG-BEST-0039</a>).</li>
+  <li>JS bridges: restrict exposed methods, validate every parameter, never expose reflection-capable surfaces; prefer <code>addJavascriptInterface</code> alternatives (message-based bridges).</li>
+  <li>Treat all IPC input and WebView input as hostile — same validation rules as HTTP input (<a href="https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0057/">MASTG-BEST-0057</a>).</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M7
+  </div>
+  <div class="expand-body">
+    <p><strong>SQL Injection in Exported Content Provider</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.1 — AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The <code>MessagesProvider</code> component (exported, no permission required) builds SQL by string concatenation from the selection arguments, allowing any installed app to inject SQL against the provider's database.</p>
+    <p><strong>Steps to reproduce:</strong> Query the provider with a crafted selection: the classic <code>' OR '1'='1</code> payload returns all rows; a stacked/UNION payload extracts schema contents. Executed from a second app installed on the test device.</p>
+    <p><strong>Impact:</strong> Any co-installed application can read or manipulate the app's entire message store without permissions — escalation paths depend on what the database holds and drives.</p>
+    <p><strong>Remediation:</strong> Replace concatenation with parameterized queries throughout the provider; un-export the provider or protect it with a signature permission; add injection test cases to CI for all IPC handlers.</p>
+    <p><strong>References:</strong> OWASP M7; MASVS-CODE-4.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm8-code-tampering',
+      section: 'THE TOP 10',
+      title: 'M8 Code Tampering',
+      sub: 'Repackaging 101: unpack an APK, flip a smali flag, re-sign it, ship it — and why apps that never check their own integrity invite this.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m8-code-tampering">M8</a> is what happens because your code runs on someone else's computer: once delivered, an APK can be unpacked, modified, re-signed and redistributed. Banking trojans are built on exactly this — research cited by OWASP found ~86% of sampled Android malware is repackaged legitimate apps. It maps to MASVS-RESILIENCE.</p>
+
+<div class="section-head">The bug (the absence of one)</div>
+<p>The app performs no runtime integrity checks, so a modified version runs identically to the original. Nothing detects that the signature changed, the binary was rebuilt, or the process is running in a hooked environment.</p>
+
+<div class="section-head">Exploiting it — the repackage drill</div>
+<pre>
+apktool d original.apk -o work/
+# edit the smali: e.g. flip the license check / redirect an endpoint
+apktool b work/ -o patched-unsigned.apk
+keytool -genkeypair -v -keystore my.ks -alias k
+apksigner sign --ks my.ks patched-unsigned.apk
+adb install patched-unsigned.apk
+</pre>
+<p>It runs and nobody complains — that's the finding. In a pentest context the cleaner demonstration is patching a single boolean (a root-detection check, a "isPremium" flag) and screenshotming the result. The defense families you'll defeat or document: root/frida detection (the OWASP M8 page lists the classic markers: test-keys, su binaries, known superuser packages), signature verification at runtime, and integrity/attestation APIs like <a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0035/">Play Integrity</a>.</p>
+
+<div class="section-head">Why it exists</div>
+<p>Because detection is genuinely hard and costs product friction: false positives brick real users, real negatives miss everything. Most teams don't try at all. It's a business decision — a hospitality app probably shouldn't spend money here; a banking app doesn't get the choice.</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Runtime integrity: verify your own signature and key binary hashes at startup; react server-side (silent flags), not with a client-only toast.</li>
+  <li>Root/hooking/emulator detection as layers (<a href="https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0030/">MASTG-BEST-0030</a>), accepting that a determined attacker with the device wins — the goal is cost.</li>
+  <li>Never make client checks the only control (it's the same lesson as M4, applied to tampering).</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M8
+  </div>
+  <div class="expand-body">
+    <p><strong>Absence of Runtime Integrity Checks Enables Silent Repackaging</strong> <span class="tag amber">MEDIUM</span> <span class="tag blue">CVSS 5.3 — AV:L/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:L (illustrative)</span></p>
+    <p><strong>Description:</strong> The app performs no signature or integrity verification at runtime. A modified version was rebuilt, re-signed with a self-signed key, and executed with full functionality.</p>
+    <p><strong>Steps to reproduce:</strong> Decode with apktool; patch the premium entitlement check in smali; rebuild and sign with a test key; install the patched APK. The app runs normally with the check defeated; the backend accepted the patched client's requests.</p>
+    <p><strong>Impact:</strong> Attackers can redistribute trojanized copies that exfiltrate credentials to attacker servers while keeping the original UX. Direct revenue impact for premium features; reputational and fraud impact for user-facing services.</p>
+    <p><strong>Remediation:</strong> Implement runtime signature and integrity verification with server-side enforcement; consider Play Integrity API for device and app attestation; monitor app stores and third-party marketplaces for unauthorized distributions.</p>
+    <p><strong>References:</strong> OWASP M8; MASVS-RESILIENCE-1.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm9-reverse-engineering',
+      section: 'THE TOP 10',
+      title: 'M9 Reverse Engineering',
+      sub: 'No obfuscation means jadx reads like source: every secret, algorithm and license check in plain view for anyone who unpacks the APK.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m9-reverse-engineering">M9</a> is the umbrella for how much an app gives away to static analysis. Every app is technically reversible — smali is readable, resources are extractable. The risk category is about <em>how much value an attacker extracts per hour</em>: an unobfuscated app hands over its logic, secrets and proprietary algorithms for free. It maps to MASVS-RESILIENCE, and the <a href="#apk-static-reversing">APK reversing</a> module was this category used against an app.</p>
+
+<div class="section-head">The bug</div>
+<p>Ship a release build without R8/ProGuard and jadx recovers near-original Java: class names like <code>LicensingManager</code>, method names like <code>verifyLicense</code>, string literals telling the whole story. Resources, strings.xml and assets often carry even more (obfuscators usually skip them).</p>
+
+<div class="section-head">Exploiting it</div>
+<p>One command starts the extraction: <code>jadx-gui target.apk</code>. From there the attacker triages in minutes: hardcoded secrets (M5), endpoints and hidden features (M10), the exact location of the license/premium checks to patch (M8), custom crypto to replicate offline. If you want the full arcade experience, the <a href="https://mas.owasp.org/crackmes/Android/">UnCrackable series</a> runs from L1 (a hidden secret in an unobfuscated app) to L4 (native code, anti-tamper, obfuscation — everything at once).</p>
+
+<div class="section-head">Why it exists</div>
+<p>Obfuscation is off by default and only mildly on when enabled — renaming classes breaks reflection, serialization and a dozen integrations, so teams hit friction and turn it back off. It also adds zero functional value, which makes it the first line item cut from a sprint. The result: most consumer APKs decompile to something barely worse than source control.</p>
+
+<div class="section-head">The fix (raising cost, not building walls)</div>
+<ul>
+  <li>Enable R8 obfuscation for release builds; keep the mapping file private (<a href="https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0033/">MASTG obfuscation guidance</a>).</li>
+  <li>Strip debug artifacts: no debuggable flag, no verbose logging in prod (<a href="https://mas.owasp.org/MASTG/best-practices/MASTG-BEST-0007/">MASTG-BEST-0007</a>), remove test code and comments.</li>
+  <li>Move secrets and logic that actually matters server-side — obfuscation hides nothing from a determined analyst; it just sets the hourly rate.</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M9
+  </div>
+  <div class="expand-body">
+    <p><strong>Application Ships Without Obfuscation or Hardening</strong> <span class="tag amber">LOW</span> <span class="tag blue">CVSS 3.5 — AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> The release APK ships with no code obfuscation, debug artifacts enabled and readable resource strings. Full decompilation with jadx reconstructs the application structure, business logic and backend communication flow in near source-quality form.</p>
+    <p><strong>Steps to reproduce:</strong> Download the production APK; open in jadx-gui; observe original package, class and method names (e.g. <code>LicensingManager.verifyLicense</code>), plus embedded API endpoints and internal hostnames in strings.</p>
+    <p><strong>Impact:</strong> Materially reduces attacker effort: accelerates discovery of hidden functionality, embedded secrets and tamper points (see the M5/M8/M10 findings that depended on this), and exposes proprietary business logic.</p>
+    <p><strong>Remediation:</strong> Enable R8 obfuscation and resource shrinking for release builds; remove debug logging and test code from production artifacts; treat all client-side knowledge as public and move sensitive logic server-side.</p>
+    <p><strong>References:</strong> OWASP M9; MASVS-RESILIENCE-2.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'm10-extraneous-functionality',
+      section: 'THE TOP 10',
+      title: 'M10 Extraneous Functionality',
+      sub: 'The admin dashboard is "not in the UI" — but its code, endpoints and debug flags shipped in the production APK anyway.',
+      content: `
+<p><a href="https://owasp.github.io/www-project-mobile-top-10/2016-risks/m10-extraneous-functionality">M10</a> is what shouldn't have shipped but did: hidden admin screens, test/debug endpoints, staging URLs, hardcoded dev credentials, feature flags that unlock more than intended. OWASP's own example: attackers found a hardcoded admin REST endpoint via string analysis of the binary — the dashboard UI was removed, the API client code wasn't. It maps to MASVS-CODE (build hygiene) and MASVS-RESILIENCE (debug artifacts).</p>
+
+<div class="section-head">The bug</div>
+<pre>
+// "The admin dashboard is gone" — the UI was. This wasn't:
+public static final String ADMIN_API = "https://api.vuln-app.example/admin/";
+if (BuildConfig.DEBUG) { enableAdminDashboard(); }   // flags leak into prod builds
+</pre>
+<p>Dead code isn't dead if it still compiles in. String analysis of an APK reveals every URL, flag name and endpoint the binary knows about.</p>
+
+<div class="section-head">Exploiting it</div>
+<ol>
+  <li><strong>Rip the strings</strong>: jadx full-text search for <code>admin</code>, <code>debug</code>, <code>staging</code>, <code>test</code>, <code>/api</code> — or let <a href="https://github.com/dwisiswant0/apkleaks">apkleaks</a> enumerate URIs and secrets for you.</li>
+  <li><strong>Probe what you find</strong>: hit the staging/admin endpoints directly (curl or Burp) — they often run weaker auth than prod or none at all. OWASP's second scenario: setting <code>debug=true</code> in a local <code>.properties</code> file unlocked verbose backend-logging mode.</li>
+  <li><strong>Flip the flags</strong>: <code>BuildConfig</code> values are just constants in the binary — change them via Frida or a patched build (M8 skills).</li>
+</ol>
+
+<div class="section-head">Why it exists</div>
+<p>Branching and cleanup are process failures: the feature flag that never got deleted, the debug mode QA still needed on the release candidate, the staging environment baked into a config because rebuilding per-environment was annoying. Code review catches logic bugs; almost nobody's review includes "delete everything the UI can't reach."</p>
+
+<div class="section-head">The fix</div>
+<ul>
+  <li>Manual release review specifically hunting extras: config files, flags, endpoints, logging (per the OWASP prevention checklist).</li>
+  <li>Build variants that genuinely exclude debug/staging code — not flag it off.</li>
+  <li>Treat every string in the binary as public information, and make sure the backend refuses what production clients should never call.</li>
+</ul>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span> Sample report finding — M10
+  </div>
+  <div class="expand-body">
+    <p><strong>Hidden Administrative Endpoint Accessible in Production Build</strong> <span class="tag red">HIGH</span> <span class="tag blue">CVSS 7.5 — AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (illustrative)</span></p>
+    <p><strong>Description:</strong> Although the admin UI is not reachable from the production app interface, the shipped APK contains the complete admin API client, including the hardcoded endpoint <code>https://api.vuln-app.example/admin/</code> and an authentication bypass for debug builds (<code>BuildConfig.DEBUG</code>).</p>
+    <p><strong>Steps to reproduce:</strong> Extract URIs from the APK with apkleaks/jadx; query the admin endpoint directly. The backend serves admin functionality to requests originating from the debug-flagged client without admin credentials.</p>
+    <p><strong>Impact:</strong> Unauthorized access to administrative functionality — user management and configuration exposure — from any client that sets the debug flag. The endpoint is also discoverable by anyone who downloads the public APK.</p>
+    <p><strong>Remediation:</strong> Remove admin/debug client code from release build variants entirely; enforce server-side authorization on all admin endpoints regardless of client; add release-hygiene checks (string tables, flags, endpoints) to the build pipeline.</p>
+    <p><strong>References:</strong> OWASP M10; MASVS-CODE-4.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'reading-pentest-reports',
+      section: 'REPORTS',
+      title: 'Reading a pentest report like a pro',
+      sub: 'Finding anatomy, CVSS vectors decoded, and the M1–M10 → report-language translation table that turns findings into fixes.',
+      content: `
+<p>You've now spent fifteen modules being the person who <em>writes</em> the findings. This page makes you good at being the person who <em>receives</em> them: a pentest report lands on a dev team's desk, and the difference between security theater and actual improvement is whether the team can read it critically. Every sample report in this course followed the same skeleton — here's that skeleton, explained.</p>
+
+<div class="section-head">Anatomy of a finding</div>
+<table>
+  <thead><tr><th>Section</th><th>What it's for</th><th>What you should ask</th></tr></thead>
+  <tbody>
+    <tr><td>Title + severity</td><td>One-line identifier and a rating (Critical/High/Medium/Low)</td><td>Is the rating justified by impact, or by scare factor?</td></tr>
+    <tr><td>Description</td><td>What the weakness is, technically and precisely</td><td>Does this match our architecture and intent?</td></tr>
+    <tr><td>Steps to reproduce</td><td>Exact commands/clicks from zero to evidence</td><td>Can I reproduce this on our test env <em>today</em>?</td></tr>
+    <tr><td>Impact</td><td>What an attacker gains, in business terms</td><td>Realistic worst case for <em>our</em> users and data?</td></tr>
+    <tr><td>Remediation</td><td>Concrete fix, usually with references</td><td>Does the fix remove the root cause or the symptom?</td></tr>
+    <tr><td>References</td><td>OWASP / MASVS / CWE mapping</td><td>Do we have more instances of the same class elsewhere?</td></tr>
+  </tbody>
+</table>
+<p>For a full worked example of the format at scale, <a href="https://portswigger.net/burp/samplereport/burpscannersamplereport.html">PortSwigger publishes a complete sample scanner report</a> — same anatomy, web-focused.</p>
+
+<div class="section-head">CVSS without the pain</div>
+<p>Severity usually comes from <a href="https://www.first.org/cvss/">CVSS</a> (FIRST). Decode the vector like this: <code>AV</code> = attack vector (Network/Adjacent/Local/Physical — an <code>AV:L</code> finding needs device access, <code>AV:N</code> needs only the internet), <code>AC</code> = attack complexity, <code>PR</code> = privileges required, <code>UI</code> = user interaction, and the <code>C:I:A</code> triple = what's hit (Confidentiality/Integrity/Availability) with <code>H</code>igh/<code>L</code>ow/<code>N</code>one. That's 80% of reading a vector. The rest is scope (<code>S:C</code> means the blast crosses a security boundary).</p>
+<p>Look back at the sample reports you just read: the storage bypass was <code>AV:L</code> (device access), the IDOR was <code>AV:N</code> (remote) — that single letter is why the same "High" can mean wildly different urgency.</p>
+
+<div class="section-head">The translation table</div>
+<p>Report titles rarely say "M4". Use this map (it's the course in one table):</p>
+<table>
+  <thead><tr><th>Report language</th><th>Category</th><th>First fix question</th></tr></thead>
+  <tbody>
+    <tr><td>"Exported component / WebView / permissions"</td><td>M1</td><td>What does the manifest allow and why?</td></tr>
+    <tr><td>"Plaintext storage / data at rest"</td><td>M2</td><td>What lands on disk, encrypted or not?</td></tr>
+    <tr><td>"Cleartext transmission / weak TLS"</td><td>M3</td><td>What crosses the network unvalidated?</td></tr>
+    <tr><td>"Authentication bypass (client-side)"</td><td>M4</td><td>Does the server verify, or does the app decide?</td></tr>
+    <tr><td>"Hardcoded key / broken crypto"</td><td>M5</td><td>Where do keys live, and who can read them?</td></tr>
+    <tr><td>"IDOR / missing authorization"</td><td>M6</td><td>Does every endpoint check ownership?</td></tr>
+    <tr><td>"Injection in provider / JS bridge"</td><td>M7</td><td>Which inputs did we never treat as hostile?</td></tr>
+    <tr><td>"Repackaging / no integrity checks"</td><td>M8</td><td>What stops a patched build from working?</td></tr>
+    <tr><td>"No obfuscation / secrets readable"</td><td>M9</td><td>What does the APK give away for free?</td></tr>
+    <tr><td>"Hidden endpoint / debug functionality"</td><td>M10</td><td>What shipped that the UI never shows?</td></tr>
+  </tbody>
+</table>
+
+<div class="callout tip">
+  <div class="c-label">WORKFLOW</div>
+  Reproduce first, argue second. A finding you can't reproduce goes back to the tester with your notes — severity disputes (CVSS is a guideline, your context is real) are legitimate, but only after you've seen it happen. And when you fix one instance, grep the codebase for its siblings: findings travel in families.
+</div>
+`
+    },
+    {
+      id: 'master-checklist',
+      section: 'MASTER CHECKLIST',
+      title: 'Master checklist',
+      sub: 'The whole course compressed into one tickable, exportable list — lab to report.',
+      content: `
+<p>This is the course as an operational checklist, in the order a practitioner would actually run it. Tick items as you go; export with the toolbar above and merge into your own master checklist. Every box persists — close the file, come back, continue.</p>
+
+<div class="section-head">LAB SETUP</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Create a non-Google-Play (Vanilla or Google APIs) AVD and confirm it appears in adb devices</li>
+  <li><input type="checkbox"> Configure a Burp proxy listener on all interfaces and point the device Wi-Fi proxy at it</li>
+  <li><input type="checkbox"> Export the Burp CA in DER format and install it on the device as a user certificate</li>
+  <li><input type="checkbox"> Flash AlwaysTrustUserCerts and confirm app traffic (not just browser) reaches Burp</li>
+  <li><input type="checkbox"> Push a matching-architecture frida-server and confirm frida-ps -U lists processes</li>
+  <li><input type="checkbox"> Install the android-ssl-pinning-demo app and observe a pinning failure signature in Burp</li>
+  <li><input type="checkbox"> Bypass the demo's pinning with objection (android sslpinning disable) and capture its traffic</li>
+  <li><input type="checkbox"> Run the httptoolkit universal unpinning scripts against a pinned target and note which hooks fire</li>
+</ul>
+
+<div class="section-head">STATIC RECON</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Run MobSF on the target APK and triage its manifest and code findings</li>
+  <li><input type="checkbox"> Decode the APK with apktool and check debuggable, allowBackup, usesCleartextTraffic and exported components</li>
+  <li><input type="checkbox"> Hunt hardcoded secrets, hidden endpoints, crypto usage and auth gates in jadx</li>
+  <li><input type="checkbox"> Solve UnCrackable L1 statically — extract the hidden secret without running the app</li>
+</ul>
+
+<div class="section-head">THE TOP 10</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Launch every exported activity with adb shell am start and record which ones skip authentication (M1)</li>
+  <li><input type="checkbox"> Log in, then grep app data dirs, logs and backups for plaintext tokens, PII and credentials (M2)</li>
+  <li><input type="checkbox"> Walk the full app flow in Burp and flag any cleartext or unvalidated-HTTP traffic (M3)</li>
+  <li><input type="checkbox"> Hook client-side auth gates and biometric callbacks with Frida to test server-side enforcement (M4)</li>
+  <li><input type="checkbox"> Extract any hardcoded keys from the decompiled source and decrypt stored data offline (M5)</li>
+  <li><input type="checkbox"> Replay object-ID requests across two accounts in Burp Repeater to confirm or refute IDOR (M6)</li>
+  <li><input type="checkbox"> Inject crafted input into exported content providers and WebView JS bridges (M7)</li>
+  <li><input type="checkbox"> Repackage the APK (apktool patch, re-sign) and confirm whether integrity checks notice (M8)</li>
+  <li><input type="checkbox"> Assess obfuscation level: what did jadx give up for free in under an hour? (M9)</li>
+  <li><input type="checkbox"> Probe endpoints found only in string tables (admin/staging/debug) directly against the backend (M10)</li>
+</ul>
+
+<div class="section-head">REPORTING</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Write each finding with title, severity, description, reproducible steps, impact and remediation</li>
+  <li><input type="checkbox"> Attach a CVSS vector to every finding and verify the attack vector letter matches reality</li>
+  <li><input type="checkbox"> Map every finding to its OWASP M-category and MASVS control before delivery</li>
+  <li><input type="checkbox"> On receipt of a report: reproduce each finding first, then triage severity with business context</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">SHIP IT</div>
+  That's the whole loop: a lab that lets you see, read and tamper — ten categories of weakness you can now find, exploit, explain and fix — and the report format that turns all of it into change.
+</div>
+`
+    }
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
