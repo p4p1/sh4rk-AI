@@ -21,6 +21,7 @@ are preloaded. These tools wrap that fix.
 | `build_course.py` | Splices a `course-data.js` into the skool template → single-file course. Positional splice (never searches for the END marker text — it also appears in the template's instructional comment and will mis-slice). |
 | `audit_course.js` | Pre-ship schema audit for skool courses: ids, sections, word budgets, allowed classes, callout/c-label pairing, checklist checkbox pairing, template-literal and closing-script safety. |
 | `sync_skills.py` | Syncs the skill catalogs: reads `skills/catalog.toml` (`tagline` / `tagline_web` / `accent`) and wires every skill into the root README table + the site `SKILLS` array. Auto-derives missing catalog blocks (tagline from the description head, accent from the palette), audits frontmatter + folder READMEs. `--check` = audit-only, exits 1 on drift. |
+| `set_vibe_tax.py` | Sets a vibecoded tool's price in every vibe-tax spot at once: the folder README `*It cost me X$ to vibecode!*` line, the root README table row and its recomputed Total, and the site card's `tax:` field. `--list` prints the ledger, `--check` reports drift without writing, `--row`/`--line` target edition rows (aspx-webshell's cringe variant). |
 
 ## One-time setup
 

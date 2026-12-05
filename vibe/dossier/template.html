@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="navy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dossier — pentest report template</title>
+<!--
+  dossier — single-file pentest report template.
+
+  HOW TO SHIP A REPORT:
+    1. copy this file to report-<client>.html
+    2. generate the report content with the report-writer skill
+       (build order enforced by the skill: Section 3 -> 2 -> 1 -> appendixes)
+    3. merge its markdown output into the REPORT object between the
+       REPORT-DATA:START / REPORT-DATA:END markers below — the schema is
+       documented right there and in vibe/dossier/README.md
+    4. drop screenshots next to the file and set img on each figure slot
+    5. fix every amber draft chip (they only show on screen), pick a theme
+       in the toolbar, print to PDF (A4, background graphics ON)
+
+  The engine handles: cover page with company/client branding slots,
+  auto TOC, severity sorting and badges, the Section 2 findings table
+  (derived from Section 3), the risk bar chart (counts derived from
+  Section 3), CVSS v3.1 recompute with mismatch warnings, redaction
+  styling, screenshot slots, per-page classification strips, and print
+  page numbers on TOC/table links (Chromium / Firefox).
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+/* ---- severity palette: semantic, identical across themes ---- */
+:root {
+  --sev-critical: #7f1d1d;  --sev-critical-bg: #f7e9e8;
+  --sev-high:     #b3341c;  --sev-high-bg:     #f9ebe4;
+  --sev-medium:   #9a6b0f;  --sev-medium-bg:   #f7efdb;
+  --sev-low:      #33628c;  --sev-low-bg:      #e7eff7;
+  --sev-info:     #5b6472;  --sev-info-bg:    #edeff1;
+  --warn:         #9a6b0f;  --warn-bg:         #f7efdb;
+}
+
+/* ================================================================
+   THEME BLOCK — the only place report colors live. Swap the whole
+   palette by changing data-theme on the <html> tag at the top of
+   this file (or via the toolbar buttons, draft-time only).
+   To add your company palette: copy one preset block, rename the
+   data-theme value, adjust the eight variables, add it to THEMES
+   in the engine so the toolbar picks it up.
+   ================================================================ */
+html[data-theme="navy"] {
+  --paper: #ffffff;
+  --backdrop: #e4e8ee;
+  --ink: #232a33;
+  --ink-dim: #5d6873;
+  --line: #d7dee7;
+  --soft: #f0f4f8;
+  --accent: #1f3a5f;
+  --accent-ink: #ffffff;
+}
+html[data-theme="charcoal"] {
+  --paper: #ffffff;
+  --backdrop: #e6e7e9;
+  --ink: #26292d;
+  --ink-dim: #61666d;
+  --line: #d8dadd;
+  --soft: #f1f2f4;
+  --accent: #333f48;
+  --accent-ink: #ffffff;
+}
+html[data-theme="oxblood"] {
+  --paper: #fdfcfc;
+  --backdrop: #e9e3e1;
+  --ink: #2e2828;
+  --ink-dim: #6d6161;
+  --line: #e0d6d4;
+  --soft: #f8f1f0;
+  --accent: #6d2432;
+  --accent-ink: #ffffff;
+}
+html[data-theme="forest"] {
+  --paper: #ffffff;
+  --backdrop: #e4e9e5;
+  --ink: #252e29;
+  --ink-dim: #5d6b61;
+  --line: #d4ded6;
+  --soft: #eef5f0;
+  --accent: #1e4d3b;
+  --accent-ink: #ffffff;
+}
+
+/* ---- base ---- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--backdrop);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+#paper {
+  width: min(880px, 100%);
+  margin: 26px auto 90px;
+  background: var(--paper);
+  box-shadow: 0 3px 34px rgba(20, 28, 40, .16);
+  padding: 58px 64px 64px;
+}
+
+/* ---- draft toolbar (screen only) ---- */
+.toolbar {
+  position: fixed; top: 16px; right: 16px; z-index: 50;
+  display: flex; align-items: center; gap: 7px;
+  background: #14181f; color: #c6cfda;
+  border: 1px solid #262d38; border-radius: 10px;
+  padding: 8px 10px; font-family: var(--mono); font-size: 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.28);
+}
+.tb-label { letter-spacing: .14em; color: #6e7a88; }
+.tb-btn {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .06em;
+  background: #1c232e; color: #c6cfda; border: 1px solid #2b3442;
+  border-radius: 6px; padding: 4px 9px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tb-btn:hover { background: #232c3a; }
+.tb-btn.active { border-color: #4c6879; color: #fff; }
+.tb-btn .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.tb-warn { color: #e3b341; border-color: #6b5314; cursor: default; }
+
+/* ---- cover ---- */
+.cover { display: flex; flex-direction: column; min-height: 76vh; }
+.band {
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--sans); font-size: 11px; font-weight: 600;
+  letter-spacing: .24em; text-transform: uppercase; text-align: center;
+  padding: 9px 16px; margin: -58px -64px 36px;
+}
+.logos { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.party { display: flex; flex-direction: column; gap: 8px; }
+.party.right { align-items: flex-end; text-align: right; }
+.party-name { font-family: var(--sans); font-weight: 700; font-size: 16px; letter-spacing: .03em; }
+.party-tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+.party-tag:empty { display: none; }
+.logo-slot {
+  width: 190px; height: 62px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px dashed var(--line); background: var(--soft);
+}
+.logo-slot.has { border: none; background: none; width: auto; height: auto; }
+.logo-slot img { display: none; max-height: 62px; max-width: 190px; }
+.logo-slot.has img { display: block; }
+.logo-slot .hint { display: none; font-family: var(--mono); font-size: 8.5px; letter-spacing: .12em; color: var(--ink-dim); text-transform: uppercase; text-align: center; line-height: 1.7; padding: 0 8px; }
+.logo-slot.empty .hint, .logo-slot.broken .hint { display: block; }
+.cover-mid { margin: auto 0; padding: 40px 0; }
+.eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: var(--accent); text-transform: uppercase; margin-bottom: 14px; }
+.cover-title { font-family: var(--sans); font-size: 34px; line-height: 1.15; font-weight: 700; }
+.cover-for { font-size: 16px; color: var(--ink-dim); margin-top: 10px; font-style: italic; }
+.meta { display: grid; grid-template-columns: 160px 1fr; border-top: 2px solid var(--accent); }
+.meta dt { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); align-self: center; }
+.meta dd { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.cover-foot { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
+.contact { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); margin-bottom: 10px; }
+.conf-note { font-size: 11.5px; color: var(--ink-dim); line-height: 1.6; }
+
+/* ---- sections ---- */
+.sheet { margin-top: 68px; }
+h2.sec { font-family: var(--sans); font-size: 21px; font-weight: 700; color: var(--ink); border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 22px; line-height: 1.25; }
+h2.sec .num { color: var(--accent); margin-right: 10px; }
+h3.sub { font-family: var(--sans); font-size: 15px; font-weight: 700; margin: 26px 0 8px; }
+h3.sub .num { color: var(--accent); margin-right: 8px; }
+#report p { margin: 8px 0; }
+#report ul, #report ol { margin: 8px 0 8px 24px; }
+#report li { margin: 3px 0; }
+#report a { color: inherit; text-decoration: none; }
+#report a:hover { text-decoration: underline; }
+#report img { max-width: 100%; }
+#report code { font-family: var(--mono); font-size: 12.5px; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+#report pre { font-family: var(--mono); font-size: 12px; line-height: 1.5; background: var(--soft); border: 1px solid var(--line); padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+#report pre code { background: none; border: none; padding: 0; font-size: inherit; }
+#report blockquote { border-left: 3px solid var(--accent); background: var(--soft); padding: 10px 16px; margin: 12px 0; font-style: italic; }
+.note { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); letter-spacing: .04em; margin: 6px 0 18px; }
+
+/* ---- table of contents ---- */
+.t-row { display: flex; align-items: baseline; gap: 12px; padding: 3.5px 0; }
+.t-row.l1 { margin-top: 13px; font-family: var(--sans); font-weight: 700; font-size: 13.5px; }
+.t-row.l2 { padding-left: 28px; font-size: 13.5px; color: var(--ink); }
+.t-num { color: var(--accent); font-family: var(--mono); font-size: 10.5px; margin-right: 7px; }
+.t-pg { display: none; margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); }
+
+/* ---- tables ---- */
+table.tbl { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+.tbl th { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); text-align: left; background: var(--soft); border: 1px solid var(--line); padding: 7px 10px; }
+.tbl td { border: 1px solid var(--line); padding: 7px 10px; vertical-align: top; }
+td.mono-cell { font-family: var(--mono); font-size: 11.5px; }
+.accounts li { font-family: var(--mono); font-size: 12.5px; padding: 2px 0; list-style: none; }
+.accounts li::before { content: "\25B8 "; color: var(--accent); }
+
+/* ---- severity badges / chips ---- */
+.sev { display: inline-block; font-family: var(--sans); font-size: 9.5px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; padding: 2.5px 8px; border-radius: 3px; white-space: nowrap; }
+.sev-critical { color: var(--sev-critical); background: var(--sev-critical-bg); border: 1px solid var(--sev-critical); }
+.sev-high     { color: var(--sev-high);     background: var(--sev-high-bg);     border: 1px solid var(--sev-high); }
+.sev-medium   { color: var(--sev-medium);   background: var(--sev-medium-bg);   border: 1px solid var(--sev-medium); }
+.sev-low      { color: var(--sev-low);      background: var(--sev-low-bg);      border: 1px solid var(--sev-low); }
+.sev-info     { color: var(--sev-info);     background: var(--sev-info-bg);     border: 1px solid var(--sev-info); }
+.chip-warn { display: inline-block; font-family: var(--mono); font-size: 9.5px; letter-spacing: .06em; color: var(--warn); background: var(--warn-bg); border: 1px dashed var(--warn); padding: 2px 8px; border-radius: 4px; }
+.redacted { font-family: var(--mono); font-size: 12px; background: #1c2127; color: #1c2127; padding: 0 7px; border-radius: 3px; }
+.redacted:hover { color: #fff; }
+.vfy { font-family: var(--mono); font-size: 11px; color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn); padding: 0 6px; border-radius: 3px; }
+
+/* ---- risk chart ---- */
+.chart { margin: 14px 0 4px; }
+.chart .crow { display: flex; align-items: center; gap: 12px; margin: 7px 0; }
+.chart .clab { width: 118px; font-family: var(--sans); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-align: right; }
+.chart .track { flex: 1; height: 15px; background: var(--soft); border: 1px solid var(--line); }
+.chart .fill { height: 100%; }
+.chart .cn { width: 34px; font-family: var(--mono); font-size: 12px; color: var(--ink-dim); }
+.fill.fc { background: var(--sev-critical); }
+.fill.fh { background: var(--sev-high); }
+.fill.fm { background: var(--sev-medium); }
+.fill.fl { background: var(--sev-low); }
+.fill.fi { background: var(--sev-info); }
+
+/* ---- findings ---- */
+.finding { margin: 36px 0 46px; }
+.f-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--accent); padding-bottom: 8px; margin-bottom: 4px; }
+.f-id { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .08em; }
+.f-title { font-family: var(--sans); font-size: 17px; font-weight: 700; }
+.f-part { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin: 24px 0 6px; }
+table.f-meta { width: 100%; border-collapse: collapse; margin: 12px 0 2px; font-size: 13.5px; }
+.f-meta th { width: 190px; text-align: left; font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); background: var(--soft); border: 1px solid var(--line); padding: 7px 10px; vertical-align: top; }
+.f-meta td { border: 1px solid var(--line); padding: 7px 10px; vertical-align: top; }
+.cvss-vec { font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); }
+.cvss-score { font-family: var(--sans); font-weight: 700; font-size: 13px; }
+.tier { border-left: 3px solid var(--accent); background: var(--soft); padding: 12px 16px; margin: 10px 0; }
+.tier-name { font-family: var(--sans); font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+.tier-team { display: inline-block; font-family: var(--mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-left: 10px; }
+ol.alpha { list-style-type: lower-latin; }
+
+/* ---- screenshot slots / figures ---- */
+.fig { margin: 24px 0; }
+.fig-frame { border: 1px solid var(--line); background: var(--paper); padding: 8px; display: flex; align-items: center; justify-content: center; min-height: 130px; }
+.fig.empty .fig-frame, .fig.broken .fig-frame { border-style: dashed; background: var(--soft); }
+.fig img { display: none; width: 100%; }
+.fig.has img { display: block; }
+.fig.has .fig-frame { min-height: 0; }
+.fig-hint { display: none; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); text-align: center; padding: 34px 10px; line-height: 1.9; }
+.fig.empty .fig-hint, .fig.broken .fig-hint { display: block; }
+.fig-hint .hint-sub { text-transform: none; letter-spacing: .02em; font-size: 9.5px; }
+figcaption { font-size: 12.5px; color: var(--ink-dim); margin-top: 8px; font-style: italic; }
+.fig-id { font-style: normal; font-family: var(--mono); font-size: 11px; color: var(--accent); }
+
+/* ---- classification strips (print only) ---- */
+.strip { display: none; position: fixed; left: 0; right: 0; z-index: 40; font-family: var(--mono); font-size: 8.5px; letter-spacing: .18em; text-transform: uppercase; color: #7a8492; }
+.strip-top { top: 0; border-bottom: 1px solid #c8ccd2; padding: 6px 0; text-align: center; }
+.strip-bot { bottom: 0; border-top: 1px solid #c8ccd2; padding: 6px 16px; justify-content: space-between; }
+
+/* ---- screen niceties ---- */
+@media screen {
+  .pgref::after { content: "\2197"; color: var(--accent); font-size: 12px; }
+}
+
+/* ---- print ---- */
+@page { size: A4; margin: 14mm 15mm 17mm; }
+@media print {
+  .toolbar, .screen-only { display: none !important; }
+  body { background: #fff; }
+  #paper { width: auto; margin: 0; padding: 2mm 0 10mm; box-shadow: none; }
+  .band { margin: 0 0 26px; }
+  .cover { min-height: 230mm; }
+  .sheet { margin-top: 0; break-before: page; }
+  .strip { display: block; }
+  .strip-bot { display: flex; }
+  .t-pg { display: block; }
+  .t-pg::after { content: target-counter(attr(href url), page); }
+  .pgref::after { content: target-counter(attr(href url), page); }
+  #report pre { overflow: visible; white-space: pre-wrap; }
+  .f-meta, .tier, .fig, .chart, table.tbl { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar" id="toolbar">
+  <span class="tb-label">DOSSIER</span>
+  <span id="tb-themes"></span>
+  <button class="tb-btn" id="tb-print">print / pdf</button>
+  <span class="tb-btn tb-warn" id="tb-warn" style="display:none"></span>
+</div>
+
+<div class="strip strip-top" id="strip-top"></div>
+<div class="strip strip-bot" id="strip-bot"></div>
+
+<main id="paper"><div id="report"></div></main>
+
+<!-- ================================================================
+     REPORT-DATA:START
+     The ONLY block a report author (human or AI) ever edits.
+     Replace everything between REPORT-DATA:START and REPORT-DATA:END
+     with the merged report. The engine below expects nothing else.
+
+     REPORT = {
+       brand: {                        // the consultancy (your shop)
+         company: 'ACME SECURITY',      // name shown on the cover
+         tagline: 'one line',          // small caps line under the name
+         logo: 'logo.png',             // path relative to this file; '' -> logo slot
+         contact: 'mail / phone / site',
+         conf_note: 'optional custom confidentiality paragraph'
+       },
+       client: {
+         name: 'Client Corp',
+         logo: 'client.png',           // '' -> logo slot
+         classification: 'CONFIDENTIAL — TLP:AMBER'   // band + strips
+       },
+       meta: {
+         id: 'ACME-2026-INT-001',      // engagement id
+         title: 'Internal Penetration Test',
+         type: 'Internal Penetration Test',
+         start: '03 Nov 2026', end: '14 Nov 2026',
+         issued: '01 Dec 2026', version: '1.0',
+         authors: ['Name — role']
+       },
+       exec: {                         // Section 1 (plain prose, HTML allowed)
+         overview: '...',              // 1.1 Assessment Overview
+         outcomes: '...',              // 1.2 High-Level Test Outcomes
+         scenario: '...',              // 1.3 Most-Likely Compromise Scenario
+         implications: '...',          // 1.4 Implications
+         // 1.5 Overall Risk Rating: engine renders the bar chart
+         //     from the actual finding counts — never authored
+         advice: '...'                 // 1.6 Overall Remediation Advice
+       },
+       scope: {                        // Section 2
+         in_scope: ['...'], out_of_scope: ['...'],
+         accounts: ['user:[REDACTED_SECRET]'],
+         methodology: {
+           intro: 'Starting on ... conducted a ... assessment.',
+           steps: ['Discovery', 'Scanning', 'Fingerprinting', 'Exploitation', 'Reporting'],
+           note: 'optional closing sentence'
+         }
+         // 2.3 Found Vulnerabilities table: auto-derived from findings
+       },
+       findings: [                     // Section 3 — ONE OBJECT PER FINDING
+         {
+           id: 'VULN-001',
+           title: 'Weak SSH Credentials',
+           description: 'generic description of the vulnerability',
+           ids: 'T1110.001 — Password Guessing',   // CVE / CWE / ATT&CK row
+           grc: 'NIST AC-2, ISO 27001:2022 A.9.2.1',// control mapping
+           severity: 'Critical',        // Critical|High|Medium|Low|Informational
+           cvss: { vector: 'AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', score: '9.8' },
+           hosts: ['10.10.10.10'],
+           ticket: '',                 // '' -> rendered as —
+           replicate: [                // numbered steps, HTML strings
+             'Run <code>nmap -sV ...</code> against the host',
+             '...'                    // steps may reference Figure IDs
+           ],
+           remediation: [              // tier omission rules apply:
+             { tier: 'Immediate Action', team: 'Ticket Assignment Group', steps: ['...'] },
+             { tier: 'Short Term Action', team: 'SOC Team', steps: ['...'] },
+             { tier: 'Long Term Action', team: 'Management', steps: ['...'] }
+           ]                           // omit any tier that has no action
+         }
+       ],
+       appendix: {                     // Section 4
+         intro: 'optional lead paragraph',
+         blocks: [                     // phishing results, OSINT, attack paths...
+           { title: 'Attack Path Used', body: 'HTML string' }
+         ],
+         figures: [                    // screenshot slots, at the end
+           { id: 'FIG-01', caption: 'what it shows', img: '' },
+           // img: '' -> dashed slot; set path once the screenshot exists,
+           // e.g. img: 'fig-01.png' (file next to this HTML)
+         ]
+       }
+     }
+
+     Conventions:
+       - trusted HTML strings everywhere prose appears: <code>, <pre>,
+         <blockquote>, <ul>/<ol>, <table class="tbl"> are all supported
+       - [REDACTED_SECRET] renders as a black redaction bar (hover to peek)
+       - [VERIFY] / [CVE-VERIFY] / [CWE-VERIFY] render as amber chips
+       - CVSS scores are recomputed from the vector by the engine; a
+         mismatch shows an amber screen-only draft chip
+       - findings are sorted Critical -> Informational; ids, the
+         Section 2 table and the risk chart all derive from this array
+     ================================================================ -->
+<script>
+const REPORT = {
+  brand: {
+    company: 'SH4RK SECURITY',
+    tagline: 'adversary-grade security assessments',
+    logo: '',
+    contact: 'ops@sh4rk.example — +32 000 00 00 00 — https://sh4rk.example'
+  },
+  client: {
+    name: 'Acme Industries',
+    logo: '',
+    classification: 'CONFIDENTIAL — TLP:AMBER'
+  },
+  meta: {
+    id: 'ACME-2026-INT-001',
+    title: 'Internal Penetration Test',
+    type: 'Internal Penetration Test',
+    start: '03 Nov 2026',
+    end: '14 Nov 2026',
+    issued: '01 Dec 2026',
+    version: '1.0',
+    authors: ['Leo — Lead Pentester']
+  },
+  exec: {
+    overview: "SH4RK SECURITY evaluated the security posture of Acme Industries' internal corporate network through an Internal Penetration Test. This assessment simulates a malicious actor who has obtained a foothold on the internal network — for example a compromised laptop or a rogue device — attempting to expand that access into corporate systems (unauthorized access to internal systems and the data they hold). The team worked without credentials, mapped the internal attack surface, and validated every weakness with controlled exploitation before documenting it.",
+    outcomes: "The team discovered three findings. One Critical vulnerability which allowed an attacker to gain full control of an internal server by guessing a weak password (unauthorized access to the system and everything it connects to). One Medium vulnerability which allowed a logged-in user's session to remain usable after logout (an attacker with brief access to a workstation could keep acting in a colleague's name). One informational finding which gave an attacker useful internal knowledge about the network's structure (making the two other attacks easier to prepare).",
+    scenario: "A realistic attacker with a foothold on the corporate network would first harvest internal knowledge from exposed service responses, learning where the infrastructure keeps its servers. Using that map, the attacker would target the SSH management endpoint and, with low-effort guessing, recover a valid password — the same technique documented in the Critical finding. From that server the attacker would hold a trusted position inside the network, able to reach further systems, and would only need to avoid the security team's monitoring to keep it.",
+    implications: "Based on the findings explained in the subsequent sections of this report, the overall risk rating is considered Critical. Basic attack techniques are enough to turn a foothold on the network into full control of an internal server, without being detected by the Security Operations team due to the lack of alerting on weak-credential logins. The current posture creates direct compliance exposure under GDPR (protection of personal data hosted on internal systems) and NIS2 (security of network and information systems) should the weakness be exploited.",
+    advice: "The security posture should be improved by enforcing a company-wide strong password policy on every remotely accessible service, and by adding centralized alerting on failed and weak-credential logins so the security team can see these attempts as they happen. A review of session lifecycle handling on internal web applications should follow."
+  },
+  scope: {
+    in_scope: [
+      '192.168.0.1 (gateway)',
+      '10.10.10.0/24 (server VLAN)'
+    ],
+    out_of_scope: [
+      '192.168.0.2',
+      'OT production segment'
+    ],
+    accounts: [
+      'pentest:[REDACTED_SECRET]',
+      'admin_pentest:[REDACTED_SECRET]'
+    ],
+    methodology: {
+      intro: 'Starting on 03 Nov 2026, Acme Industries conducted an internal penetration test with SH4RK SECURITY. All testing was performed using the following methodology:',
+      steps: ['Discovery', 'Scanning', 'Fingerprinting', 'Exploitation', 'Reporting']
+    }
+  },
+  findings: [
+    {
+      id: 'VULN-001',
+      title: 'Weak SSH Credentials',
+      description: 'The target system was found to be running an SSH service accessible over the network, authenticating with credentials that could be guessed or derived through low-effort manual testing. Weak, default, or predictable passwords represent a fundamental authentication failure that does not require exploitation of any software vulnerability — an attacker needs only a valid username and a correctly guessed password to gain authenticated access to the system.',
+      ids: 'T1110.001 — Password Guessing',
+      grc: 'NIST AC-2, ISO 27001:2022 A.9.2.1, PCI-DSS 8.2',
+      severity: 'Critical',
+      cvss: { vector: 'AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', score: '9.8' },
+      hosts: ['10.10.10.10 (srv-ssh-01)'],
+      ticket: '',
+      replicate: [
+        'From a machine inside the scope, connect to the target with the <code>ssh</code> client and the known operator username: <code>ssh operator@10.10.10.10</code>.',
+        'Attempt the corporate default password patterns documented during discovery with the <code>ssh</code> client manually (the guess rate is low but sufficient — three attempts were needed during the test).',
+        'Alternatively, run a low-rate guess against the endpoint with <code>hydra</code>: <code>hydra -L users.txt -P patterns.txt -t 4 ssh://10.10.10.10</code>.',
+        'Successful authentication was confirmed with the <code>id</code> command — the output is shown in Figure 1.'
+      ],
+      remediation: [
+        { tier: 'Immediate Action', team: 'Ticket Assignment Group', steps: [
+          'Log in to the SSH server and change the credentials to a password that matches the corporate policy.',
+          'Revoke any other accounts found following the same weak pattern.'
+        ] },
+        { tier: 'Short Term Action', team: 'SOC Team', steps: [
+          'Alert at every login with weak credentials in the SIEM.',
+          'Treat the credentials found in this report as breached credentials / compromised accounts.'
+        ] },
+        { tier: 'Long Term Action', team: 'Management', steps: [
+          'Enforce strong password policy company wide.'
+        ] }
+      ]
+    },
+    {
+      id: 'VULN-002',
+      title: 'Session Token Not Invalidated on Logout',
+      description: 'The intranet web application issues a session token that stays valid for its full lifetime after the user logs out. An attacker who obtains a token — from browser history, logs, or a briefly unattended workstation — can keep using the account as its legitimate owner, and the logout action provides no protection.',
+      ids: 'CWE-613 — Insufficient Session Expiration',
+      grc: 'NIST AC-12, ISO 27001:2022 A.8.3',
+      severity: 'Medium',
+      cvss: { vector: 'AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N', score: '5.4' },
+      hosts: ['https://intranet.acme.example'],
+      ticket: '',
+      replicate: [
+        'Authenticate to the intranet portal and capture the session cookie of a low-privilege test account with <code>Burp Suite Proxy</code>.',
+        'Log out of the portal through the web interface.',
+        'Replay the captured cookie on an authenticated endpoint with <code>Burp Suite Repeater</code>: <code>GET /api/me</code> — the server still honors the token and returns the account data (Figure 2).'
+      ],
+      remediation: [
+        { tier: 'Immediate Action', team: 'Ticket Assignment Group', steps: [
+          'Destroy the server-side session record on logout so the token can no longer be validated.'
+        ] },
+        { tier: 'Long Term Action', team: 'Management', steps: [
+          'Adopt a secure session lifecycle standard for all internal web applications (timeout, rotation, server-side invalidation on logout and password change).'
+        ] }
+      ]
+    },
+    {
+      id: 'VULN-003',
+      title: 'Internal IP Address Disclosure in HTTP Headers',
+      description: 'The reverse proxy in front of the intranet portal forwards internal addresses in its responses (X-Forwarded-For and Via headers). This information is not a vulnerability by itself but gives an attacker a free map of the internal network range, making the other findings easier to prepare.',
+      ids: 'CWE-212 — Improper Removal of Sensitive Information Before Storage or Transfer',
+      grc: '',
+      severity: 'Informational',
+      cvss: null,
+      hosts: ['https://intranet.acme.example'],
+      ticket: '',
+      replicate: [
+        'Request the portal root with <code>curl</code> and inspect the headers: <code>curl -sv https://intranet.acme.example/ -o /dev/null</code>.',
+        'Observe the <code>X-Forwarded-For</code> and <code>Via</code> values echoing internal addresses (10.10.0.0/16) in every response.'
+      ],
+      remediation: [
+        { tier: 'Immediate Action', team: 'Ticket Assignment Group', steps: [
+          'Strip the <code>X-Forwarded-For</code> and <code>Via</code> headers from responses at the reverse proxy.'
+        ] },
+        { tier: 'Long Term Action', team: 'Management', steps: [
+          'Add response header hygiene to the standard build for all internal and internet-facing proxies.'
+        ] }
+      ]
+    }
+  ],
+  appendix: {
+    intro: 'This section holds testing information that is not a vulnerability and not relevant for the board: attack paths used, publicly available information that should not be public, and the evidence screenshots referenced throughout Section 3.',
+    blocks: [
+      {
+        title: 'Attack Path Used',
+        body: '<p>The Critical finding was reached through the following chain:</p><pre>internal foothold\n  -> service discovery (VULN-003 map)\n  -> SSH endpoint 10.10.10.10\n  -> weak credential guess (VULN-001)\n  -> operator shell on srv-ssh-01</pre>'
+      },
+      {
+        title: 'OSINT — Publicly Available Information',
+        body: '<p>The following information was gathered without any credentials and should not be publicly available:</p><ul><li>An internal network diagram (10.10.0.0/16) published in an old conference slide deck by a former employee.</li><li>The service desk internal phone list indexed by a public search engine.</li></ul>'
+      }
+    ],
+    figures: [
+      { id: 'FIG-01', caption: 'Weak SSH credentials confirmed — <code>hydra</code> successful login and <code>id</code> output on the target.', img: '' },
+      { id: 'FIG-02', caption: 'Session token replayed in Burp Suite Repeater after logout — the server still honors the token.', img: '' }
+    ]
+  }
+};
+</script>
+<!-- ================================================================
+     REPORT-DATA:END
+     ================================================================ -->
+
+<script>
+/* ================================================================
+   ENGINE — nothing below this line needs editing.
+   Renders REPORT into #report: cover, TOC, Section 1 (exec summary +
+   auto risk chart), Section 2 (scope + auto findings table), Section 3
+   (finding cards, severity-sorted, CVSS recomputed), Section 4
+   (appendixes + screenshot slots). Wires the draft toolbar.
+   ================================================================ */
+'use strict';
+
+const SEV = ['Critical', 'High', 'Medium', 'Low', 'Informational'];
+const SEV_CLASS = { Critical: 'critical', High: 'high', Medium: 'medium', Low: 'low', Informational: 'info' };
+const THEMES = [['navy', '#1f3a5f'], ['charcoal', '#333f48'], ['oxblood', '#6d2432'], ['forest', '#1e4d3b']];
+const S1_SUBS = [
+  ['overview', 'Assessment Overview'],
+  ['outcomes', 'High-Level Test Outcomes'],
+  ['scenario', 'Most-Likely Compromise Scenario'],
+  ['implications', 'Implications']
+];
+let warnings = 0;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function sanitize(html) {
+  return String(html == null ? '' : html)
+    .replace(/\[REDACTED_SECRET\]/g, '<span class="redacted">[REDACTED_SECRET]</span>')
+    .replace(/\[([A-Z]{2,4}-VERIFY)\]/g, '<span class="vfy">[$1]</span>')
+    .replace(/\[VERIFY\]/g, '<span class="vfy">[VERIFY]</span>');
+}
+
+function normSev(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'critical' || s === 'crit') return 'Critical';
+  if (s === 'high') return 'High';
+  if (s === 'medium' || s === 'med') return 'Medium';
+  if (s === 'low') return 'Low';
+  if (s === 'informational' || s === 'info') return 'Informational';
+  return null;
+}
+
+function sevBadge(sev) {
+  return '<span class="sev sev-' + (SEV_CLASS[sev] || 'info') + '">' + esc(sev) + '</span>';
+}
+
+function warnChip(text) {
+  warnings++;
+  return '<span class="chip-warn screen-only">' + esc(text) + '</span>';
+}
+
+function cvss31(v) {
+  if (!v) return null;
+  const m = {};
+  String(v).split('\u2192')[0].toUpperCase().split('/').forEach(p => {
+    const kv = p.split(':');
+    if (kv.length === 2) m[kv[0].trim()] = kv[1].trim();
+  });
+  const AV = { N: .85, A: .62, L: .55, P: .2 };
+  const AC = { L: .77, H: .44 };
+  const UI = { N: .85, R: .62 };
+  const CIA = { H: .56, L: .22, N: 0 };
+  if (!(m.AV in AV) || !(m.AC in AC) || !(m.UI in UI)) return null;
+  if (!m.S || (m.S !== 'U' && m.S !== 'C')) return null;
+  if (!(m.C in CIA) || !(m.I in CIA) || !(m.A in CIA)) return null;
+  if (!(m.PR in { N: 1, L: 1, H: 1 })) return null;
+  let pr;
+  if (m.PR === 'N') pr = .85;
+  else if (m.PR === 'L') pr = m.S === 'C' ? .68 : .62;
+  else pr = m.S === 'C' ? .5 : .27;
+  const iss = 1 - (1 - CIA[m.C]) * (1 - CIA[m.I]) * (1 - CIA[m.A]);
+  const imp = m.S === 'U' ? 6.42 * iss : 7.52 * (iss - .029) - 3.25 * Math.pow(iss - .02, 15);
+  if (imp <= 0) return 0;
+  const exp = 8.22 * AV[m.AV] * AC[m.AC] * pr * UI[m.UI];
+  const base = Math.min(m.S === 'U' ? imp + exp : 1.08 * (imp + exp), 10);
+  return Math.ceil(base * 10) / 10;
+}
+
+function fmt1(n) { return n.toFixed(1); }
+
+function slugify(s, seen) {
+  let base = String(s || 'x').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
+  if (seen[base] != null) { seen[base]++; base += '-' + seen[base]; } else seen[base] = 0;
+  return base;
+}
+
+function logoSlot(src, hint) {
+  const label = esc(hint) + ' LOGO';
+  const sub = 'set the logo path in the REPORT object';
+  if (!src) return '<div class="logo-slot empty"><span class="hint">' + label + '<br>' + esc(sub) + '</span></div>';
+  return '<div class="logo-slot"><img src="' + esc(src) + '" alt="' + label + '"' +
+    ' onload="this.closest(\'.logo-slot\').classList.add(\'has\')"' +
+    ' onerror="this.closest(\'.logo-slot\').classList.add(\'broken\')">' +
+    '<span class="hint">' + label + '<br>' + esc(sub) + '</span></div>';
+}
+
+function metaRow(k, v) {
+  return '<dt>' + esc(k) + '</dt><dd>' + (v ? esc(v) : '\u2014') + '</dd>';
+}
+
+function coverHtml(R) {
+  const b = R.brand || {}, c = R.client || {}, m = R.meta || {};
+  const cls = c.classification || 'CONFIDENTIAL';
+  const conf = b.conf_note ||
+    ('This document contains confidential security assessment information. It is intended solely for ' +
+      (c.name || 'the named client') + ' and authorized recipients, and may not be redistributed without written consent from ' +
+      (b.company || 'the issuing company') + '.');
+  return '<section class="cover">' +
+    '<div class="band">' + esc(cls) + '</div>' +
+    '<div class="logos">' +
+      '<div class="party">' + logoSlot(b.logo, 'COMPANY') +
+        '<div class="party-name">' + esc(b.company || '') + '</div>' +
+        '<div class="party-tag">' + esc(b.tagline || '') + '</div>' +
+      '</div>' +
+      '<div class="party right">' + logoSlot(c.logo, 'CLIENT') +
+        '<div class="party-name">' + esc(c.name || '') + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="cover-mid">' +
+      '<div class="eyebrow">PENETRATION TEST REPORT</div>' +
+      '<h1 class="cover-title">' + esc(m.title || 'Penetration Test Report') + '</h1>' +
+      '<div class="cover-for">prepared for <strong>' + esc(c.name || '') + '</strong></div>' +
+    '</div>' +
+    '<dl class="meta">' +
+      metaRow('Engagement ID', m.id) +
+      metaRow('Assessment type', m.type) +
+      metaRow('Test window', (m.start || '') + (m.start && m.end ? ' \u2192 ' : '') + (m.end || '')) +
+      metaRow('Issued', m.issued) +
+      metaRow('Version', m.version) +
+      metaRow('Authors', (m.authors || []).join(', ')) +
+      metaRow('Classification', cls) +
+    '</dl>' +
+    '<div class="cover-foot">' +
+      (b.contact ? '<div class="contact">' + esc(b.contact) + '</div>' : '') +
+      '<p class="conf-note">' + esc(conf) + '</p>' +
+    '</div>' +
+    '</section>';
+}
+
+function buildToc(R, sorted) {
+  const rows = [
+    { level: 1, num: '1.', title: 'Executive Summary', href: '#s1' },
+    { level: 2, num: '1.1', title: 'Assessment Overview', href: '#s1-1' },
+    { level: 2, num: '1.2', title: 'High-Level Test Outcomes', href: '#s1-2' },
+    { level: 2, num: '1.3', title: 'Most-Likely Compromise Scenario', href: '#s1-3' },
+    { level: 2, num: '1.4', title: 'Implications', href: '#s1-4' },
+    { level: 2, num: '1.5', title: 'Overall Risk Rating', href: '#s1-5' },
+    { level: 2, num: '1.6', title: 'Overall Remediation Advice', href: '#s1-6' },
+    { level: 1, num: '2.', title: 'Test Scope and Method', href: '#s2' },
+    { level: 2, num: '2.1', title: 'Allowed Scope', href: '#s2-1' },
+    { level: 2, num: '2.2', title: 'Methodology Used', href: '#s2-2' },
+    { level: 2, num: '2.3', title: 'Found Vulnerabilities', href: '#s2-3' },
+    { level: 1, num: '3.', title: 'Technical Explanation', href: '#s3' }
+  ];
+  sorted.forEach(f => rows.push({ level: 2, num: f.id || '', title: f.title || '(untitled finding)', href: '#' + f._slug, sev: normSev(f.severity) }));
+  rows.push({ level: 1, num: '4.', title: 'Appendixes', href: '#s4' });
+  const blocks = (R.appendix && R.appendix.blocks) || [];
+  blocks.forEach((b, i) => rows.push({ level: 2, num: '', title: b.title || 'Appendix ' + (i + 1), href: '#b-' + (i + 1) }));
+  const figs = (R.appendix && R.appendix.figures) || [];
+  if (figs.length) rows.push({ level: 2, num: '', title: 'Evidence Figures', href: '#figures' });
+  return rows;
+}
+
+function tocHtml(rows) {
+  let h = '<section class="sheet"><h2 class="sec">Table of Contents</h2>';
+  rows.forEach(r => {
+    const sev = r.sev ? ' ' + sevBadge(r.sev) : '';
+    h += '<div class="t-row l' + r.level + '">' +
+      '<a class="t-title" href="' + r.href + '">' +
+      (r.num ? '<span class="t-num">' + esc(r.num) + '</span>' : '') +
+      esc(r.title) + sev + '</a>' +
+      '<a class="t-pg" href="' + r.href + '"></a></div>';
+  });
+  return h + '</section>';
+}
+
+function chartHtml(counts) {
+  const max = Math.max.apply(null, counts.concat([1]));
+  const fill = ['fc', 'fh', 'fm', 'fl', 'fi'];
+  let h = '<div class="chart">';
+  SEV.forEach((s, i) => {
+    const w = counts[i] ? Math.max(6, Math.round(counts[i] / max * 100)) : 0;
+    h += '<div class="crow"><span class="clab">' + s + '</span>' +
+      '<div class="track"><div class="fill ' + fill[i] + '" style="width:' + w + '%"></div></div>' +
+      '<span class="cn">' + counts[i] + '</span></div>';
+  });
+  const total = counts.reduce((a, b) => a + b, 0);
+  return h + '</div><p class="note">Total findings: ' + total + ' \u2014 bar values are derived from Section 3 by the engine, never authored.</p>';
+}
+
+function s1Html(R, counts) {
+  const e = R.exec || {};
+  let h = '<section class="sheet" id="s1"><h2 class="sec"><span class="num">1.</span>Executive Summary</h2>';
+  S1_SUBS.forEach((s, i) => {
+    h += '<h3 class="sub" id="s1-' + (i + 1) + '"><span class="num">1.' + (i + 1) + '</span>' + s[1] + '</h3>';
+    h += e[s[0]] ? '<p>' + sanitize(e[s[0]]) + '</p>' : '<p>\u2014</p>';
+  });
+  h += '<h3 class="sub" id="s1-5"><span class="num">1.5</span>Overall Risk Rating</h3>' + chartHtml(counts);
+  h += '<h3 class="sub" id="s1-6"><span class="num">1.6</span>Overall Remediation Advice</h3>';
+  h += e.advice ? '<p>' + sanitize(e.advice) + '</p>' : '<p>\u2014</p>';
+  return h + '</section>';
+}
+
+function listHtml(arr, cls) {
+  if (!arr || !arr.length) return '';
+  return '<ul class="' + (cls || '') + '">' + arr.map(x => '<li>' + sanitize(x) + '</li>').join('') + '</ul>';
+}
+
+function s2Html(R, sorted) {
+  const sc = R.scope || {};
+  const meth = sc.methodology || {};
+  let h = '<section class="sheet" id="s2"><h2 class="sec"><span class="num">2.</span>Test Scope and Method</h2>';
+  h += '<h3 class="sub" id="s2-1"><span class="num">2.1</span>Allowed Scope</h3>';
+  if (sc.in_scope && sc.in_scope.length) h += '<p>The allowed scope for this engagement was the following:</p>' + listHtml(sc.in_scope);
+  if (sc.out_of_scope && sc.out_of_scope.length) h += '<p>The following are explicitly out of scope:</p>' + listHtml(sc.out_of_scope);
+  if (sc.accounts && sc.accounts.length) h += '<p>The testing team was also provided with the following accounts for the testing:</p>' + listHtml(sc.accounts, 'accounts');
+  h += '<h3 class="sub" id="s2-2"><span class="num">2.2</span>Methodology Used</h3>';
+  if (meth.intro) h += '<p>' + sanitize(meth.intro) + '</p>';
+  if (meth.steps && meth.steps.length) h += '<ol>' + meth.steps.map(s => '<li>' + sanitize(s) + '</li>').join('') + '</ol>';
+  h += '<p>' + sanitize(meth.note || 'Along this report the team has provided screenshots and important files used during the assessment.') + '</p>';
+  h += '<h3 class="sub" id="s2-3"><span class="num">2.3</span>Found Vulnerabilities</h3>';
+  h += '<table class="tbl"><thead><tr><th>ID</th><th>Vulnerability</th><th>Host</th><th>Severity</th><th>Page</th></tr></thead><tbody>';
+  if (sorted.length) {
+    sorted.forEach(f => {
+      const sev = normSev(f.severity);
+      const badge = sev ? sevBadge(sev) : esc(f.severity || '\u2014');
+      h += '<tr><td class="mono-cell">' + esc(f.id || '') + '</td>' +
+        '<td><a href="#' + f._slug + '">' + esc(f.title || '') + '</a></td>' +
+        '<td>' + esc((f.hosts || []).join(', ') || '\u2014') + '</td>' +
+        '<td>' + badge + '</td>' +
+        '<td><a class="pgref" href="#' + f._slug + '"></a></td></tr>';
+    });
+  } else {
+    h += '<tr><td colspan="5">No vulnerabilities recorded for this engagement.</td></tr>';
+  }
+  return h + '</tbody></table></section>';
+}
+
+function cvssCell(f) {
+  if (!f.cvss) return '\u2014';
+  if (!f.cvss.vector && f.cvss.score != null) return '<span class="cvss-score">' + esc(f.cvss.score) + '</span>';
+  if (!f.cvss.vector) return '\u2014';
+  const computed = cvss31(f.cvss.vector);
+  const stated = f.cvss.score != null ? f.cvss.score : null;
+  if (computed === null) return '<span class="cvss-vec">' + esc(f.cvss.vector) + '</span> ' + warnChip('CVSS vector not parseable');
+  let cell = '<span class="cvss-vec">' + esc(f.cvss.vector) + '</span> \u2192 <span class="cvss-score">' + (stated != null ? esc(stated) : fmt1(computed)) + '</span>';
+  if (stated != null && !isNaN(parseFloat(stated)) && Math.abs(parseFloat(stated) - computed) > 0.05) {
+    cell += ' ' + warnChip('vector computes to ' + fmt1(computed) + ' \u2014 fix the score or the vector');
+  }
+  return cell;
+}
+
+function fRow(k, v) {
+  return '<tr><th scope="row">' + esc(k) + '</th><td>' + (v || '\u2014') + '</td></tr>';
+}
+
+function s3Html(R, sorted) {
+  let h = '<section class="sheet" id="s3"><h2 class="sec"><span class="num">3.</span>Technical Explanation</h2>';
+  if (!sorted.length) h += '<p>No vulnerabilities were recorded for this engagement.</p>';
+  sorted.forEach(f => {
+    const sev = normSev(f.severity);
+    const headBadge = sev ? sevBadge(sev) : '<span class="sev sev-info">' + esc(f.severity || '') + '</span>';
+    const ratingCell = sev ? sevBadge(sev) : esc(f.severity || '') + ' ' + warnChip('unknown severity \u2014 use Critical, High, Medium, Low or Informational');
+    h += '<article class="finding" id="' + f._slug + '">' +
+      '<div class="f-head"><span class="f-id">' + esc(f.id || '') + '</span>' +
+      '<h3 class="f-title">' + esc(f.title || '') + '</h3>' + headBadge + '</div>' +
+      '<table class="f-meta"><tbody>' +
+      fRow('Vulnerability', esc(f.title)) +
+      fRow('Description', sanitize(f.description)) +
+      fRow('CVE / CWE / MITRE ATT&CK', sanitize(f.ids)) +
+      fRow('GRC Control Mapping', sanitize(f.grc)) +
+      fRow('Rating', ratingCell) +
+      fRow('CVSS v3.1', cvssCell(f)) +
+      fRow('Affected Host', esc((f.hosts || []).join(', '))) +
+      fRow('Ticket Link', f.ticket ? sanitize(f.ticket) : '\u2014') +
+      '</tbody></table>';
+    if (f.replicate && f.replicate.length) {
+      h += '<div class="f-part">How to Replicate</div><ol>' +
+        f.replicate.map(s => '<li>' + sanitize(s) + '</li>').join('') + '</ol>';
+    }
+    if (f.remediation && f.remediation.length) {
+      h += '<div class="f-part">Remediation</div>';
+      f.remediation.forEach((t, i) => {
+        if (!t.steps || !t.steps.length) return;
+        h += '<div class="tier"><div class="tier-name">' + (i + 1) + '. ' + esc(t.tier || 'Action') +
+          (t.team ? '<span class="tier-team">' + esc(t.team) + '</span>' : '') + '</div>' +
+          '<ol class="alpha">' + t.steps.map(s => '<li>' + sanitize(s) + '</li>').join('') + '</ol></div>';
+      });
+    }
+    h += '</article>';
+  });
+  return h + '</section>';
+}
+
+function figureHtml(fig, i) {
+  const id = fig.id || ('FIG-' + String(i + 1).padStart(2, '0'));
+  const how = 'drop ' + id.toLowerCase() + '.png next to this file and set img on this figure';
+  let inner = '';
+  if (fig.img) {
+    inner += '<img src="' + esc(fig.img) + '" alt="' + esc(fig.caption || id) + '"' +
+      ' onload="this.closest(\'.fig\').classList.add(\'has\')"' +
+      ' onerror="this.closest(\'.fig\').classList.add(\'broken\')">';
+  }
+  inner += '<div class="fig-hint"><strong>' + esc(id) + '</strong> \u2014 SCREENSHOT SLOT<br>' +
+    '<span class="hint-sub">' + esc(how) + '</span></div>';
+  return '<figure class="fig' + (fig.img ? '' : ' empty') + '" id="fig-' + (i + 1) + '">' +
+    '<div class="fig-frame">' + inner + '</div>' +
+    '<figcaption><span class="fig-id">' + esc(id) + '.</span> ' + sanitize(fig.caption || '') + '</figcaption></figure>';
+}
+
+function s4Html(R) {
+  const ap = R.appendix || {};
+  const blocks = ap.blocks || [];
+  const figs = ap.figures || [];
+  let h = '<section class="sheet" id="s4"><h2 class="sec"><span class="num">4.</span>Appendixes</h2>';
+  if (ap.intro) h += '<p>' + sanitize(ap.intro) + '</p>';
+  blocks.forEach((b, i) => {
+    h += '<h3 class="sub" id="b-' + (i + 1) + '">' + esc(b.title || 'Appendix ' + (i + 1)) + '</h3>' +
+      (b.body ? sanitize(b.body) : '');
+  });
+  if (figs.length) {
+    h += '<h3 class="sub" id="figures">Evidence Figures</h3>';
+    h += '<p class="note screen-only">Screenshot slots \u2014 drop the image next to this HTML file and set its path on the matching figure below. Dashed frames disappear once the image loads.</p>';
+    figs.forEach((f, i) => { h += figureHtml(f, i); });
+  }
+  return h + '</section>';
+}
+
+function render() {
+  warnings = 0;
+  const R = (typeof REPORT !== 'undefined' && REPORT) || {};
+  const findings = (R.findings || []).map((f, i) => [f, i]);
+  findings.sort((a, b) => {
+    const ra = normSev(a[0].severity), rb = normSev(b[0].severity);
+    return (ra === null ? 5 : SEV.indexOf(ra)) - (rb === null ? 5 : SEV.indexOf(rb)) || a[1] - b[1];
+  });
+  const sorted = findings.map(x => x[0]);
+  const seen = {};
+  sorted.forEach(f => { f._slug = 'f-' + slugify(f.id || f.title, seen); });
+  const counts = SEV.map(s => sorted.filter(f => normSev(f.severity) === s).length);
+
+  let h = coverHtml(R) + tocHtml(buildToc(R, sorted)) + s1Html(R, counts) + s2Html(R, sorted) + s3Html(R, sorted) + s4Html(R);
+  if (!R.meta && !R.findings && !R.brand) {
+    h = '<p class="note screen-only">No REPORT data found \u2014 paste a report object between the REPORT-DATA markers.</p>' + h;
+  }
+  document.getElementById('report').innerHTML = h;
+  document.title = (R.client && R.client.name ? R.client.name + ' \u2014 ' : '') + ((R.meta && R.meta.title) || 'dossier');
+
+  const cls = (R.client && R.client.classification) || 'CONFIDENTIAL';
+  document.getElementById('strip-top').textContent = cls;
+  const bot = [];
+  if (R.brand && R.brand.company) bot.push(esc(R.brand.company));
+  if (R.meta && R.meta.id) bot.push(esc(R.meta.id));
+  if (R.meta && R.meta.issued) bot.push('issued ' + esc(R.meta.issued));
+  document.getElementById('strip-bot').innerHTML = bot.map(x => '<span>' + x + '</span>').join('');
+
+  const w = document.getElementById('tb-warn');
+  if (warnings) {
+    w.style.display = 'inline-flex';
+    w.textContent = '\u26A0 ' + warnings + ' draft warning' + (warnings > 1 ? 's' : '');
+    w.title = 'CVSS mismatches / unparseable vectors / unknown severities \u2014 fix before print. Amber chips in the body mark the exact spot.';
+  } else {
+    w.style.display = 'none';
+  }
+}
+
+function initToolbar() {
+  const wrap = document.getElementById('tb-themes');
+  THEMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tb-btn tb-theme';
+    b.dataset.t = t[0];
+    b.innerHTML = '<span class="sw" style="background:' + t[1] + '"></span>' + esc(t[0]);
+    b.onclick = () => applyTheme(t[0]);
+    wrap.appendChild(b);
+  });
+  document.getElementById('tb-print').onclick = () => window.print();
+}
+
+function applyTheme(name) {
+  document.documentElement.setAttribute('data-theme', name);
+  try { localStorage.setItem('dossier-theme', name); } catch (e) { /* file:// private mode */ }
+  document.querySelectorAll('.tb-theme').forEach(b => b.classList.toggle('active', b.dataset.t === name));
+}
+
+initToolbar();
+let saved = null;
+try { saved = localStorage.getItem('dossier-theme'); } catch (e) { /* ignore */ }
+applyTheme(saved && THEMES.some(t => t[0] === saved) ? saved : 'navy');
+render();
+</script>
+</body>
+</html>
