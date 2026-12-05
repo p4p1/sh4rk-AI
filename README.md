@@ -34,6 +34,7 @@ system and it should work. One `SKILL.md` + one README each, built on
 |---|---|
 | [`skills/report-writer`](skills/report-writer/) | senior pentester report-writer agent — executive summaries, technical findings, CVSS/GRC mappings, remediation plans |
 | [`skills/course-ripper`](skills/course-ripper/) | curriculum generator for the `skool` template — hand it a topic, a table of contents, or course material you own, get a paste-ready single-file course out. build order enforced: TOC approval gate first, master checklist written last |
+| [`skills/blog-helper`](skills/blog-helper/) | my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for |
 
 ## The course catalog
 

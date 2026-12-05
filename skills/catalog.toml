@@ -1,0 +1,25 @@
+# skill catalog copy — consumed by tools/sync_skills.py, the single source
+# of truth for how each skill is listed in the root README table and the
+# SKILLS array in docs/index.html.
+#
+#   tagline      root README table text
+#   tagline_web  site card text (optional — falls back to tagline)
+#   accent       site card color (auto-picked from the script palette if omitted)
+#
+# a skill folder missing here still gets wired by the script — tagline
+# derived from its description, block appended at the bottom for polishing.
+
+[report-writer]
+tagline = "senior pentester report-writer agent — executive summaries, technical findings, CVSS/GRC mappings, remediation plans"
+tagline_web = "Senior pentester report-writer agent — executive summaries, technical findings, CVSS/GRC mappings, remediation plans."
+accent = "#d05353"
+
+[course-ripper]
+tagline = "curriculum generator for the `skool` template — hand it a topic, a table of contents, or course material you own, get a paste-ready single-file course out. build order enforced: TOC approval gate first, master checklist written last"
+tagline_web = "Curriculum generator for the skool template — hand it a topic, a TOC, or material you own. Every course on this page was built with it."
+accent = "#7d9fb5"
+
+[blog-helper]
+tagline = "my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for"
+tagline_web = "Leo's blog post review agent — flags lines to redo, never rewrites. Preps the LinkedIn post + the Hacker News title on demand, with the scheduling reminders to match (Tue 8:00 / HN ~11:15). Interactive: only the part asked for."
+accent = "#cc6b8c"

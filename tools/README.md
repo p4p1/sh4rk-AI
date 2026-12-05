@@ -20,6 +20,7 @@ are preloaded. These tools wrap that fix.
 | `urlcheck.sh` | Status-checks URLs (embeds, images, pages) with curl — verify before embedding. |
 | `build_course.py` | Splices a `course-data.js` into the skool template → single-file course. Positional splice (never searches for the END marker text — it also appears in the template's instructional comment and will mis-slice). |
 | `audit_course.js` | Pre-ship schema audit for skool courses: ids, sections, word budgets, allowed classes, callout/c-label pairing, checklist checkbox pairing, template-literal and closing-script safety. |
+| `sync_skills.py` | Syncs the skill catalogs: reads `skills/catalog.toml` (`tagline` / `tagline_web` / `accent`) and wires every skill into the root README table + the site `SKILLS` array. Auto-derives missing catalog blocks (tagline from the description head, accent from the palette), audits frontmatter + folder READMEs. `--check` = audit-only, exits 1 on drift. |
 
 ## One-time setup
 
@@ -42,6 +43,10 @@ cd tools
 # ship a course (template resolved from the repo copy at vibe/skool/)
 node audit_course.js ../<course-folder>/course-data.js
 ./build_course.py ../<course-folder>/course-data.js -o ../<course-folder>/index.html
+
+# drop a new skill and wire it everywhere (catalog copy lives in skills/catalog.toml)
+./sync_skills.py             # README table + site SKILLS array + derived catalog blocks
+./sync_skills.py --check     # audit-only, exits 1 on drift
 ```
 
 ## Notes
