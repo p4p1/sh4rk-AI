@@ -71,7 +71,7 @@ Every vibecoded tool carries its price tag in its own README — the
 an AI actually charges to turn a conversation into a working tool.
 
 | Tool | Vibe tax | Model | What it is |
-|---|---|---|
+|---|---|---|---|
 | [`vibe/aspx-webshell`](vibe/aspx-webshell/) | 0.30$ | GLM-5.3 | single-file ASPX command console for IIS |
 | [`vibe/aspx-webshell (hacker elite version)`](vibe/aspx-webshell/) | 0.09$ | GLM-5.3 | the cringe edition of the same shell |
 | [`vibe/ilo-probe`](vibe/ilo-probe/) | 0.14$ | GLM-5.2 | lockout-safe unauthenticated HPE iLO fleet recon |
