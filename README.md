@@ -24,6 +24,16 @@ One repo for all the AI things I make:
    skill is built from.
  - **`res/`** — logo and friends.
 
+## The pipelines
+
+Skills here are repeatable workflows — a session in, a shipped artifact
+out. Two proven so far:
+
+| Pipeline | In → out | Vibe tax | Model |
+|---|---|---|---|
+| course | topic / content → [`skills/course-ripper`](skills/course-ripper/) → [`vibe/skool`](vibe/skool/) template → course live on the website | ~5$ per course | GLM-5.3 |
+| TTP card | TTP title / CTF write-up → [`skills/ttp-card-generator`](skills/ttp-card-generator/) → card template → card in the vault | ~1$ per card | GLM-5.3 |
+
 ## The skills shelf
 
 Every skill is self-contained and portable — paste it into any AI
@@ -35,6 +45,7 @@ system and it should work. One `SKILL.md` + one README each, built on
 | [`skills/report-writer`](skills/report-writer/) | senior pentester report-writer agent — executive summaries, technical findings, CVSS/GRC mappings, remediation plans |
 | [`skills/course-ripper`](skills/course-ripper/) | curriculum generator for the `skool` template — hand it a topic, a table of contents, or course material you own, get a paste-ready single-file course out. build order enforced: TOC approval gate first, master checklist written last |
 | [`skills/blog-helper`](skills/blog-helper/) | my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for |
+| [`skills/ttp-card-generator`](skills/ttp-card-generator/) | card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up; it classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card |
 
 ## The course catalog
 
@@ -59,13 +70,22 @@ Every vibecoded tool carries its price tag in its own README — the
 *"It cost me X$ to vibecode!"* line. This repo doubles as my ledger of what
 an AI actually charges to turn a conversation into a working tool.
 
-| Tool | Vibe tax | What it is |
+| Tool | Vibe tax | Model | What it is |
 |---|---|---|
-| [`vibe/aspx-webshell`](vibe/aspx-webshell/) | 0.30$ | single-file ASPX command console for IIS |
-| [`vibe/aspx-webshell (hacker elite version)`](vibe/aspx-webshell/) | 0.09$ | the cringe edition of the same shell |
-| [`vibe/ilo-probe`](vibe/ilo-probe/) | 0.14$ | lockout-safe unauthenticated HPE iLO fleet recon |
-| [`vibe/tmux-foumri`](vibe/tmux-foumri/) | 0.65$ | full-fidelity tmux scrollback archiver |
-| [`vibe/undertow`](vibe/undertow/) | 3.35$ | invisible extension + native host that drags a reverse SOCKS5 tunnel to your chisel server |
-| [`vibe/skool`](vibe/skool/) | 0.73$ | single-file course template — paste an AI-generated course in, get TOC + progress + session memory + checklist export out |
-| [`vibe/dossier`](vibe/dossier/) | 0.50$ | single-file pentest report template — paste report-writer output in, get a branded print-ready PDF out (auto TOC, CVSS recompute, swappable corporate themes) |
+| [`vibe/aspx-webshell`](vibe/aspx-webshell/) | 0.30$ | GLM-5.3 | single-file ASPX command console for IIS |
+| [`vibe/aspx-webshell (hacker elite version)`](vibe/aspx-webshell/) | 0.09$ | GLM-5.3 | the cringe edition of the same shell |
+| [`vibe/ilo-probe`](vibe/ilo-probe/) | 0.14$ | GLM-5.2 | lockout-safe unauthenticated HPE iLO fleet recon |
+| [`vibe/tmux-foumri`](vibe/tmux-foumri/) | 0.65$ | GLM-5.3 | full-fidelity tmux scrollback archiver |
+| [`vibe/undertow`](vibe/undertow/) | 3.35$ | GLM-5.3 | invisible extension + native host that drags a reverse SOCKS5 tunnel to your chisel server |
+| [`vibe/skool`](vibe/skool/) | 0.73$ | GLM-5.3 | single-file course template — paste an AI-generated course in, get TOC + progress + session memory + checklist export out |
+| [`vibe/dossier`](vibe/dossier/) | 0.50$ | GLM-5.3 | single-file pentest report template — paste report-writer output in, get a branded print-ready PDF out (auto TOC, CVSS recompute, swappable corporate themes) |
 | **Total** | **5.76$** | |
+
+### The vibe tax, out of this repo
+
+Same ledger, projects too personal to live in a folder here — full
+rebuilds of my own stuff, done by an agent from zero:
+
+| Project | Vibe tax | Model | What it is |
+|---|---|---|---|
+| personal pentest TTP checklist | 20$ | GLM-5.3 | fully integrated agentic rebuild from 0 of my TTPs — fed it my whole Obsidian DB, it re-derived the full checklist on its own |

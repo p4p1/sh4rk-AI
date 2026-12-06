@@ -19,6 +19,11 @@ tagline = "curriculum generator for the `skool` template — hand it a topic, a 
 tagline_web = "Curriculum generator for the skool template — hand it a topic, a TOC, or material you own. Every course on this page was built with it."
 accent = "#7d9fb5"
 
+[ttp-card-generator]
+tagline = "card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up; it classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card"
+tagline_web = "Card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up. Classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card."
+accent = "#5da38f"
+
 [blog-helper]
 tagline = "my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for"
 tagline_web = "Leo's blog post review agent — flags lines to redo, never rewrites. Preps the LinkedIn post + the Hacker News title on demand, with the scheduling reminders to match (Tue 8:00 / HN ~11:15). Interactive: only the part asked for."
