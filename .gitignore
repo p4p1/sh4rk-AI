@@ -1,4 +1,5 @@
 private/
 claude/
+__pycache__/
 vibe/undertow/dist/
 vibe/undertow/.ext-key.pem

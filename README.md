@@ -13,6 +13,10 @@ One repo for all the AI things I make:
  - **`vibe/`** — little vibecoded tools. one folder per tool, each with a
    thorough README. pentest helpers, webshells, tmux tricks, browser
    tunnels — whatever the AI and I felt like building that day.
+ - **`projects/`** — the bigger-project wing: full AI projects built
+   outside this repo (whole-vault and blog migrations), too big and too
+   personal to live here as code — kept as documentation instead: the
+   `PROJECT.md` context-reset handoffs + the tooling that ran them.
  - **`skills/`** — AI skills: system prompts / agent definitions I write and
    reuse. one folder per skill — `SKILL.md` + a README rundown — auto-loaded
    by opencode via `opencode.json`.
@@ -20,7 +24,7 @@ One repo for all the AI things I make:
    `course-ripper` and shipped on the `skool` single-file template. one
    folder per course, version-pinned when the content tracks a specific
    product version.
- - **`template/`** — `master_prompt.md`, the canonical template every new
+ - **`templates/`** — `master_prompt.md`, the canonical template every new
    skill is built from.
  - **`res/`** — logo and friends.
 
@@ -81,11 +85,23 @@ an AI actually charges to turn a conversation into a working tool.
 | [`vibe/dossier`](vibe/dossier/) | 0.50$ | GLM-5.3 | single-file pentest report template — paste report-writer output in, get a branded print-ready PDF out (auto TOC, CVSS recompute, swappable corporate themes) |
 | **Total** | **5.76$** | |
 
-### The vibe tax, out of this repo
+### The bigger-project vibe tax
 
-Same ledger, projects too personal to live in a folder here — full
-rebuilds of my own stuff, done by an agent from zero:
+Same ledger, bigger fish — full projects an agent built from zero, too
+big (and too personal) to ship as a `vibe/` folder. The real things
+live outside this repo; [`projects/`](projects/) keeps the paper
+trail — the context-reset handoff docs the sessions ran against, plus
+the tooling that shipped with them.
+
+Fair-tax disclaimer: unlike the little `vibe/` tools, these were **not
+100% vibecoded**. On sessions this expensive I stay actively involved —
+reviewing every batch, making the judgment calls, and fixing the bugs
+the AI gets stuck on myself, because babysitting the loop is cheaper
+than letting it burn tokens spiraling on a problem.
 
 | Project | Vibe tax | Model | What it is |
 |---|---|---|---|
-| personal pentest TTP checklist | 20$ | GLM-5.3 | fully integrated agentic rebuild from 0 of my TTPs — fed it my whole Obsidian DB, it re-derived the full checklist on its own |
+| [`projects/rewrite-of-my-whole-obsidian-db`](projects/rewrite-of-my-whole-obsidian-db/) | 20$ | GLM-5.3 | fully integrated agentic rebuild from 0 of my TTP vault — fed it my whole Obsidian DB, it re-derived the full checklist on its own: 392 normalized TTP cards, lint + views tooling, engagement templates |
+| [`projects/website-to-markdown-project`](projects/website-to-markdown-project/) | 10$ | GLM-5.3 | my whole blog (86 hand-written HTML pages) ported to Obsidian markdown — batch converter, asset ripper, auditor + a 220-URL live-check |
+| [`projects/markdown-back-to-a-better-website`](projects/markdown-back-to-a-better-website/) | 10$ | GLM-5.3 | bloggen, the return leg: a Hugo pipeline that builds the blog back out of the vault — custom theme, verbatim filenames, RSS, 86 posts in 0.3s |
+| **Total** | **40$** | | |
