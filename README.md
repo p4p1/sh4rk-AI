@@ -67,6 +67,7 @@ picker is live on GitHub Pages.
 | [`docs/p3ng0s-v1-tutorial`](docs/p3ng0s-v1-tutorial/) | the p3ng0s.iso currently online, end to end — building the .iso, flashing, the LOOT partition boot modes, os_killer, the rice. 18 modules + a 29-item exportable runbook, dressed in the wiki's own palette |
 | [`docs/mobile-owasp-top-10`](docs/mobile-owasp-top-10/) | the OWASP Mobile Top 10 (2016, M1–M10) the pentest way — exploit it, explain why it exists, fix it, then read it in a report. 17 modules incl. a deep SSL-pinning bypass duo (Frida/objection), APK static reversing, and an expandable sample report finding on every vuln page. 26-item exportable checklist |
 | [`docs/citrix-pentest`](docs/citrix-pentest/) | the full Citrix engagement edge to estate — the NetScaler RCE family (2019-19781 through the 2026 zero-day wave, Citrix Bleed included, NVD-verified), Gateway spraying, StoreFront enumeration with citronx, published-app breakouts, VDA posture, the Get-Broker* PowerShell SDK and the AD pivot. 12 modules + a 29-item exportable engagement checklist |
+| [`docs/nmap-v7993-tutorial`](docs/nmap-v7993-tutorial/) | nmap from zero for the home lab — rules of engagement, host discovery, the six port states, service/version detection, NSE scripts with NVD-verified CVE discipline, output that survives. Tracks nmap 7.993 (2026-10-23, snapshot Dec 2026). 7 modules + a 29-item exportable runbook |
 
 ## The vibe tax
 
@@ -83,7 +84,8 @@ an AI actually charges to turn a conversation into a working tool.
 | [`vibe/undertow`](vibe/undertow/) | 3.35$ | GLM-5.3 | invisible extension + native host that drags a reverse SOCKS5 tunnel to your chisel server |
 | [`vibe/skool`](vibe/skool/) | 0.73$ | GLM-5.3 | single-file course template — paste an AI-generated course in, get TOC + progress + session memory + checklist export out |
 | [`vibe/dossier`](vibe/dossier/) | 0.50$ | GLM-5.3 | single-file pentest report template — paste report-writer output in, get a branded print-ready PDF out (auto TOC, CVSS recompute, swappable corporate themes) |
-| **Total** | **5.76$** | |
+| [`vibe/nmap-crunch`](vibe/nmap-crunch/) | 0.01$ | GLM-5.3 | nmap `-oN` output → one compact record per open port (the *lol have fun* one — prompt was literally "do whatever you want") |
+| **Total** | **5.77$** | |
 
 ### The bigger-project vibe tax
 

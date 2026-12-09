@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #c9a84c;
+  --accent2:   #7d9fb5;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg:       #f6f4ef;
+  --bg2:      #efece4;
+  --bg3:      #e6e2d7;
+  --bg-hover: #ddd8cb;
+  --border:    #d3cec1;
+  --text:      #33372e;
+  --text-dim:  #75796d;
+  --text-hi:   #1b1f16;
+  --accent:    #8a6d1f;
+  --accent2:   #4c6879;
+  --danger:    #b03a3a;
+  --success:   #2e7050;
+  --pre-fg:    #4c6879;
+  --btn-primary-fg: #fff;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'nmap-v7993-tutorial',
+  label: 'NMAP 7.993',
+  title: 'nmap from zero — scanning basics for pentesters',
+  theme: {
+    accent:  '#39d353',
+    accent2: '#58a6ff',
+    light:   { accent: '#1a7f37', accent2: '#0969da' },
+  },
+  modules: [
+    {
+      id: 'rules-of-engagement',
+      section: 'ORIENTATION',
+      title: 'Rules of Engagement',
+      sub: 'Lab-legal framing, getting nmap installed, and your first authorized scan.',
+      content: `
+<p>nmap is the first tool you fire on almost every engagement: it turns an IP range into a map of live hosts, open ports, running services and known vulnerabilities. Everything else in your chain — exploitation, credential attacks, post-exploitation — hangs off that map. This course builds the pentester's core nmap workflow from zero: host discovery, port scanning, service/version detection, NSE scripts, and output you can actually reuse.</p>
+<p>Before any of that: the legal line. Port scanning someone else's network without permission can be a crime depending on jurisdiction — the <a href="https://nmap.org/book/legal-issues.html">nmap book's own legal chapter</a> opens with exactly this warning. This course assumes <strong>home lab machines and explicitly authorized engagements only</strong>.</p>
+
+<div class="callout warn">
+  <div class="c-label">AUTHORIZED TARGETS ONLY</div>
+  Scan networks you own, or targets covered by a signed scope document. If you need a live target to practice against, nmap maintains <strong>scanme.nmap.org</strong> exactly for that — the reference guide itself uses it for every demo. Everything else in this course assumes a lab.
+</div>
+
+<div class="section-head">Getting nmap</div>
+<p>The current release is <strong>nmap 7.993</strong> (released 2026-10-23, per the <a href="https://nmap.org/changelog.html">official changelog</a>), distributed from <a href="https://nmap.org/download.html">nmap.org/download.html</a> as source tarballs, Linux RPMs and a Windows self-installer. On Kali or most pentest distros it is already installed. On a generic distro, the packaged version can lag behind:</p>
+<pre><code>sudo apt install nmap
+nmap --version</code></pre>
+<p>Whatever the number that prints back — that is the version this course's behavior applies to. Distros pin old nmaps all the time, and NSE script sets age fastest.</p>
+
+<div class="callout tip">
+  <div class="c-label">VERSION MATTERS</div>
+  NSE scripts and version-probe signatures are the fastest-rotating parts of nmap. Before trusting scan output on a real engagement, check <code>nmap --version</code> and the <a href="https://nmap.org/changelog.html">changelog</a> — if your distro ships a stale nmap, build 7.993 from source or take the official RPM.
+</div>
+
+<div class="section-head">Root changes everything</div>
+<p>nmap behaves differently with privileges. With raw-packet access (root on Linux, admin on Windows with Npcap), it can craft SYN packets and do stealth scans. As an unprivileged user it falls back to the <code>connect()</code> system call — slower, noisier, logged by every service it touches. On Linux, run it with <code>sudo</code>; on Windows, the installer bundles Npcap for exactly this.</p>
+
+<div class="section-head">Your first scan</div>
+<pre><code>sudo nmap scanme.nmap.org</code></pre>
+<p>Read the output columns: <code>PORT</code>, <code>STATE</code>, <code>SERVICE</code>. You just asked nmap's default behavior — a ping check, then a scan of the 1000 most common TCP ports on the live host. The rest of this course is learning to control each of those phases deliberately.</p>
+
+<div class="callout info">
+  <div class="c-label">THE LAB</div>
+  The companion target for practice: two VMs on a host-only network — a scanning box (Kali) and a target box (anything with SSH + a web server). Metasploitable 2/3 or a deliberately misconfigured Linux work well. Every command in this course has a home on that /24.
+</div>
+`
+    },
+    {
+      id: 'host-discovery',
+      section: 'HOST DISCOVERY',
+      title: 'Host Discovery — Ping Sweeps',
+      sub: 'Reducing an IP range to a live host list before wasting scan time on ghosts.',
+      content: `
+<p>Scanning every port of every address in a /24 is slow, and on a sparse network most of those addresses are dead. Host discovery (the "ping scan") reduces the target set first: probe each address, keep the ones that answer, scan only those. nmap calls the knob <code>-sn</code> — scan, no ports.</p>
+<pre><code>sudo nmap -sn 192.168.1.0/24</code></pre>
+<p>Output is a host list with nothing scanned. That list is the input to every later phase.</p>
+
+<div class="section-head">What nmap sends by default</div>
+<p>With no discovery options given, nmap 7.993 sends four probes per target: an ICMP echo request, a TCP SYN packet to port 443, a TCP ACK packet to port 80, and an ICMP timestamp request — equivalent to <code>-PE -PS443 -PA80 -PP</code>. Two important exceptions from the <a href="https://nmap.org/book/man-host-discovery.html">reference guide</a>:</p>
+<ul>
+  <li><strong>Local ethernet, IPv4:</strong> ARP is used instead — every local scan is an ARP sweep whether you asked or not.</li>
+  <li><strong>Unprivileged users:</strong> no raw packets, so nmap falls back to <code>connect()</code> probes against ports 80 and 443.</li>
+</ul>
+
+<div class="section-head">Choosing your own probes</div>
+<p>The <code>-P</code> options stack — combine several to slip past firewall rules that drop one type:</p>
+<table>
+  <tr><th>Flag</th><th>Probe</th><th>Use it when</th></tr>
+  <tr><td><code>-PE</code></td><td>ICMP echo</td><td>vanilla reachability check</td></tr>
+  <tr><td><code>-PS&lt;port&gt;</code></td><td>TCP SYN</td><td>ICMP is blocked at the edge</td></tr>
+  <tr><td><code>-PA&lt;port&gt;</code></td><td>TCP ACK</td><td>SYN gets dropped by a stateless filter</td></tr>
+  <tr><td><code>-PU&lt;port&gt;</code></td><td>UDP to a likely-closed port</td><td> provoke an ICMP port-unreachable reply</td></tr>
+  <tr><td><code>-PY&lt;port&gt;</code></td><td>SCTP INIT</td><td>telephony/SCTP environments</td></tr>
+</table>
+<pre><code>sudo nmap -sn -PE -PS22,443 -PA80 10.10.10.0/24</code></pre>
+
+<div class="callout tip">
+  <div class="c-label">TARGET SYNTAX</div>
+  Everything accepts CIDR (<code>10.10.10.0/24</code>), ranges (<code>10.10.10.1-50</code>), lists (<code>10.10.10.1,2,3</code>) and files (<code>-iL targets.txt</code>). Build the range list once, reuse it for discovery and scanning.
+</div>
+
+<div class="section-head">When hosts lie</div>
+<p>Host-based firewalls drop pings, so a "dead" answer is ambiguous. Two escapes:</p>
+<ul>
+  <li><code>-Pn</code> — skip discovery entirely, treat every target as up, scan them all. Finds the quiet hosts, costs you time on dead IPs.</li>
+  <li><code>-sL</code> — list scan: print the targets without touching the network at all. Free sanity check that your range math is right.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">ON ENGAGEMENTS</div>
+  Client-side firewalls increasingly drop all four default probes. Treat <em>no host responding</em> as <em>"verify, then maybe -Pn"</em> — not as an empty network. Blind <code>-Pn</code> over a big range is how scans turn into overnight jobs.
+</div>
+
+<div class="section-head">Next</div>
+<p>You have a live host list. The next module walks it port by port — what the six port states mean and which scan type reads them.</p>
+`
+    },
+    {
+      id: 'port-scanning-basics',
+      section: 'EXECUTION',
+      title: 'Port Scanning Basics',
+      sub: 'The six port states, the scan types that read them, and timing that does not ruin your day.',
+      content: `
+<p>A port scan answers one question per port: is anything listening, and is something in the way? nmap reports <strong>six states</strong> — memorize these, they are the vocabulary of every output you will ever read:</p>
+<table>
+  <tr><th>State</th><th>Meaning</th></tr>
+  <tr><td><code>open</code></td><td>an application is accepting connections</td></tr>
+  <tr><td><code>closed</code></td><td>reachable, but no listener on that port</td></tr>
+  <tr><td><code>filtered</code></td><td>a firewall/filter is dropping or rejecting probes — nmap cannot tell if it is open</td></tr>
+  <tr><td><code>unfiltered</code></td><td>reachable, but nmap cannot tell open vs closed (from an ACK scan)</td></tr>
+  <tr><td><code>open|filtered</code></td><td>no response at all — open and filtered are both possible (typical for UDP)</td></tr>
+  <tr><td><code>closed|filtered</code></td><td>seen with IP idle scans — one of the two, cannot split</td></tr>
+</table>
+
+<div class="section-head">The scan types you actually use</div>
+<ul>
+  <li><strong><code>-sS</code> SYN scan</strong> — the default when privileged. Sends a SYN, reads the SYN/ACK (open) or RST (closed), never completes the handshake. Fast, quiet, no service logs.</li>
+  <li><strong><code>-sT</code> connect scan</strong> — what you get without root. Full handshake, visible in service logs, reliable everywhere.</li>
+  <li><strong><code>-sU</code> UDP scan</strong> — the slow one. Empty UDP replies mean nothing, so nmap waits for ICMP errors. Essential anyway: SNMP, DNS, and a shocking amount of forgotten attack surface live on UDP.</li>
+  <li><strong><code>-sA</code> ACK scan</strong> — maps firewall rule-sets. Always reports <code>unfiltered</code> or <code>filtered</code>, never <code>open</code> — it tests the filter, not the listener.</li>
+</ul>
+<pre><code>sudo nmap -sS 10.10.10.5              # default 1000 TCP ports
+sudo nmap -sU --top-ports 20 10.10.10.5   # UDP, top 20 only</code></pre>
+
+<div class="section-head">Choosing ports</div>
+<p>Default is the 1000 most common ports — fast, but engagements demand more. <code>-F</code> drops to the top 100 for a quick look; <code>-p 22,80,443</code> names them; <code>-p-</code> is all 65535 (do this once per host, with patience); <code>--open</code> hides the closed ones to de-clutter output.</p>
+<pre><code>sudo nmap -p- --open -T4 10.10.10.5</code></pre>
+
+<div class="section-head">Timing without being that guy</div>
+<p>The <code>-T</code> flag picks a timing template, <code>-T0</code> (paranoid) through <code>-T5</code> (insane) — per the <a href="https://nmap.org/book/performance-timing-templates.html">performance chapter</a>, <code>-T3</code> is the default and does nothing, <code>-T4</code> caps scan delays at 10 ms and is the book's own recommendation on decent broadband or ethernet, and <code>-T5</code> trades accuracy for speed.</p>
+<table>
+  <tr><th>Template</th><th>Name</th><th>Behavior</th></tr>
+  <tr><td><code>-T3</code></td><td>Normal</td><td>default — balanced</td></tr>
+  <tr><td><code>-T4</code></td><td>Aggressive</td><td>fast, keeps accuracy — lab default</td></tr>
+  <tr><td><code>-T2</code></td><td>Polite</td><td>slow, gentle — fragile production nets</td></tr>
+  <tr><td><code>-T0/-T1</code></td><td>Paranoid/Sneaky</td><td> IDS evasion pace — hours per host</td></tr>
+</table>
+
+<div class="callout warn">
+  <div class="c-label">SPEED KILLS</div>
+  A <code>-p- -T5</code> against a lab full of devices will eat packets and drop results — "open|filtered" soup. On a real network it also lights up every monitoring rule at once. Speed is paid for in accuracy and stealth; spend it on purpose.
+</div>
+
+<p>Next: a port list is only a port list. Version detection turns <code>80/tcp open http</code> into <code>Apache httpd 2.4.62</code> — which is what you actually attack.</p>
+`
+    },
+    {
+      id: 'service-version-detection',
+      section: 'EXECUTION',
+      title: 'Service & Version Detection',
+      sub: 'Turning open ports into named software and versions — the fact you actually attack.',
+      content: `
+<p><code>80/tcp open http</code> tells you a web server exists. Exploitation needs <em>which</em> web server, <em>which</em> version. That is what <code>-sV</code> is for: after the port scan, nmap talks to each open port, sends probe strings from its <code>nmap-service-probes</code> database, and matches the responses against thousands of signatures — the <a href="https://nmap.org/book/vscan.html">version detection chapter</a> documents the machinery.</p>
+<pre><code>sudo nmap -sV 10.10.10.5
+PORT     STATE SERVICE VERSION
+22/tcp   open  ssh     OpenSSH 9.6p1 (protocol 2.0)
+80/tcp   open  http    Apache httpd 2.4.62
+</code></pre>
+<p>With version in hand, the next step on an engagement is public CVE research for that exact software — version detection is the bridge from recon to exploit selection.</p>
+
+<div class="section-head">Intensity dials</div>
+<p>Version detection tries probes in order of rarity until something matches. You control how deep it digs:</p>
+<table>
+  <tr><th>Flag</th><th>Effect</th></tr>
+  <tr><td><code>-sV</code></td><td>default intensity (7)</td></tr>
+  <tr><td><code>--version-light</code></td><td>intensity 2 — fast, for big scans</td></tr>
+  <tr><td><code>--version-all</code></td><td>intensity 9 — every probe, for that one stubborn port</td></tr>
+</table>
+
+<div class="callout tip">
+  <div class="c-label">WORKFLOW</div>
+  Big network: <code>-sV --version-light</code> across everything, then re-scan the few odd ports with <code>--version-all</code>. Cheap first, deep only where it pays.
+</div>
+
+<div class="section-head">OS detection</div>
+<p><code>-O</code> fingerprints the host OS from TCP/IP stack quirks (window sizes, TTL habits, option ordering). It works best with <strong>at least one open and one closed port</strong> visible — per the reference guide, use <code>--osscan-limit</code> to skip hosts where those conditions are not met, and <code>--osscan-guess</code> to force a best guess when confidence is low.</p>
+<pre><code>sudo nmap -sV -O --osscan-limit 10.10.10.5</code></pre>
+
+<div class="section-head">The one-flag bundle</div>
+<p><code>-A</code> enables <strong>OS detection, version detection, script scanning, and traceroute</strong> at once. It is the "tell me everything about this one host" button:</p>
+<pre><code>sudo nmap -A 10.10.10.5</code></pre>
+
+<div class="callout warn">
+  <div class="c-label">NOISE BUDGET</div>
+  <code>-A</code> runs NSE scripts (next module) — including some intrusive ones — and hammers each open port with probes. Great for a single lab box you own; point it at a thousand production hosts and you have a self-inflicted scanning incident. Scope it like any other attack step.
+</div>
+
+<p>Next: the Nmap Scripting Engine — where "version detected" becomes "known vulnerable, and here is the evidence".</p>
+`
+    },
+    {
+      id: 'nse-scripts',
+      section: 'EXECUTION',
+      title: 'NSE Scripts — First Blood',
+      sub: 'The Nmap Scripting Engine: categories, script selection, and turning scans into findings.',
+      content: `
+<p>The Nmap Scripting Engine (NSE) is nmap's built-in Lua scripting layer: hundreds of scripts that run against discovered services and do real work — brute-force checks, vulnerability probes, information enumeration. Version detection says <em>what</em> is running; NSE says <em>what is wrong with it</em>.</p>
+
+<div class="section-head">Categories are your filter</div>
+<p>Every script carries category tags, and <code>--script</code> accepts them directly. The defined set, from the <a href="https://nmap.org/book/nse-usage.html">NSE usage chapter</a>: <code>broadcast</code>, <code>brute</code>, <code>default</code>, <code>discovery</code>, <code>dos</code>, <code>exploit</code>, <code>external</code>, <code>fuzzer</code>, <code>intrusive</code>, <code>malware</code>, <code>safe</code>, <code>version</code>, <code>vuln</code>. The practical reading:</p>
+<ul>
+  <li><strong><code>safe</code></strong> — cannot crash or degrade the target. Your default set on unknowns.</li>
+  <li><strong><code>vuln</code></strong> — checks for known vulnerabilities. The pentester's bread and butter.</li>
+  <li><strong><code>intrusive</code> / <code>brute</code> / <code>dos</code></strong> — can disrupt, flood, or lock accounts. Authorized targets only, and <em>know</em> you are running them.</li>
+</ul>
+<pre><code>sudo nmap -sC 10.10.10.5                    # --script default
+sudo nmap --script vuln 10.10.10.5
+sudo nmap --script 'vuln and safe' 10.10.10.5</code></pre>
+<p>Expressions with <code>and</code> / <code>or</code> / <code>not</code> compose categories, names and wildcards: <code>--script 'http-*'</code> runs the whole web family.</p>
+
+<div class="section-head">Script arguments</div>
+<p>Scripts take arguments through <code>--script-args</code>:</p>
+<pre><code>sudo nmap --script http-title --script-args http.useragent="pentest-lab" 10.10.10.5</code></pre>
+
+<div class="section-head">Housekeeping</div>
+<p>Scripts live in <code>scripts/</code> alongside the nmap data files (on Linux distros: <code>/usr/share/nmap/scripts/</code>), indexed by <code>script.db</code>. After adding or removing scripts, rebuild that index:</p>
+<pre><code>sudo nmap --script-updatedb</code></pre>
+
+<div class="section-head">A real vuln script</div>
+<p>The classic example: <code>smb-vuln-ms17-010</code>, documented at the <a href="https://nmap.org/nsedoc/scripts/smb-vuln-ms17-010.html">NSE docs portal</a>. It probes Windows SMBv1 for the EternalBlue vulnerability — <strong>CVE-2017-0144</strong>, scored <strong>8.8 HIGH (CVSS:3.1, AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H)</strong> by NVD, published 2017-03-17 — the bug WannaCry rode worldwide.</p>
+<pre><code>sudo nmap -p 445 --script smb-vuln-ms17-010 10.10.10.20</code></pre>
+<p>A <code>VULNERABLE</code> line in that output is a ready-made engagement finding: service, host, CVE, and the script as your evidence source.</p>
+
+<div class="callout warn">
+  <div class="c-label">TRUST BUT VERIFY</div>
+  An NSE script saying <em>vulnerable</em> is a lead, not a finding. Before it goes in a report: verify the CVE yourself against NVD — e.g. the raw record at <a href="https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2017-0144">services.nvd.nist.gov</a> — and confirm the version actually in range on the target. Scripts have false positives; reports should not.
+</div>
+
+<div class="callout info">
+  <div class="c-label">GO DEEPER</div>
+  The full script reference with arguments and examples per script: <a href="https://nmap.org/nsedoc/">nmap.org/nsedoc</a>. The <code>dos</code> and <code>brute</code> categories live there too — read before you run.
+</div>
+`
+    },
+    {
+      id: 'output-and-persistence',
+      section: 'REFERENCE',
+      title: 'Output That Survives',
+      sub: 'File formats, grepable output, resuming scans — recon you can reuse tomorrow.',
+      content: `
+<p>Scans are slow, so scan output is money. The terminal view is for the moment; files are for the report, the diff next week, and the teammate who asks "what did we find on that box?". nmap writes through the <code>-o*</code> family, per the <a href="https://nmap.org/book/man-output.html">output section</a> of the reference guide:</p>
+<table>
+  <tr><th>Flag</th><th>Format</th><th>Use</th></tr>
+  <tr><td><code>-oN file</code></td><td>normal</td><td>human-readable, what you saw on screen</td></tr>
+  <tr><td><code>-oX file</code></td><td>XML</td><td>machine input — tools, diffs, importers</td></tr>
+  <tr><td><code>-oG file</code></td><td>grepable</td><td>one line per host — shell pipelines</td></tr>
+  <tr><td><code>-oA base</code></td><td>all three at once</td><td>the habit worth forming</td></tr>
+</table>
+<pre><code>sudo nmap -sV -oA lab-2026-12-09 10.10.10.0/24
+# writes lab-2026-12-09.nmap, .xml, .gnmap</code></pre>
+
+<div class="section-head">The grepable workflow</div>
+<p><code>.gnmap</code> puts each host on one line — ports and names inlined — so shell tools slice it directly:</p>
+<pre><code>grep Up lab-2026-12-09.gnmap        # hosts that are alive
+grep 'open/http' lab-2026-12-09.gnmap   # hosts with a web server
+awk '{print $2}' lab-2026-12-09.gnmap | grep -v '()' # just IPs</code></pre>
+<p>Quick triage during a scan, quick counts for scope validation — this is the format the <a href="https://nmap.org/book/output-formats-grepable-output.html">grepable chapter</a> exists for. (nmap also has a joke <code>-oS</code> "script kiddie" format — you will use it exactly never.)</p>
+
+<div class="section-head">Resuming the overnight scan</div>
+<p>Big scan dies at 3 AM — laptop sleeps, VPN drops. If you had <code>-oN</code> or <code>-oX</code> enabled, nmap recorded its progress and <code>--resume</code> continues where it stopped:</p>
+<pre><code>sudo nmap --resume lab-2026-12-09.nmap</code></pre>
+<p>Only the unscanned portion re-runs. Add <code>--append-output</code> when you re-run into the same files manually so results concatenate instead of clobbering.</p>
+
+<div class="callout tip">
+  <div class="c-label">BOTH FLAGS, EVERY TIME</div>
+  <code>-v</code> (or <code>-vv</code>) streams hosts and ports as they are found instead of making you wait for the summary, and <code>-oA</code> costs nothing you will notice. Verbosity to watch it, files to keep it, resume to survive it.
+</div>
+
+<div class="section-head">Diffing for drift</div>
+<p>Re-scan the same range on a later date with the same flags and a new <code>-oA</code> base name, then compare: new host lines, new open ports, changed version strings. Ndiff ships with nmap for exactly this, but plain <code>diff</code> on two <code>.gnmap</code> files already tells you what moved. That is how a recon snapshot becomes a monitoring habit instead of a one-off.</p>
+
+<p>That is the whole core loop: discover, scan, fingerprint, script, save. The last page compresses it into a runbook.</p>
+`
+    },
+    {
+      id: 'nmap-runbook',
+      section: 'MASTER CHECKLIST',
+      title: 'The nmap Runbook',
+      sub: 'The whole course compressed into one tickable, exportable checklist.',
+      content: `
+<p>This is the course compressed: authorize, discover, scan, fingerprint, script, persist. Work top to bottom for a standard lab recon pass — the groups mirror the course phases. Item wording is final: ticks are keyed to the text, so edit sparingly.</p>
+
+<div class="section-head">ORIENTATION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Confirm in writing that every target range is yours or authorized before running any nmap command</li>
+  <li><input type="checkbox"> Install nmap and verify the version with nmap --version (this course tracks 7.993)</li>
+  <li><input type="checkbox"> Run sudo nmap scanme.nmap.org and read the PORT / STATE / SERVICE columns</li>
+  <li><input type="checkbox"> Set up the two-VM lab (scanner + target on a host-only /24) for the rest of the runbook</li>
+</ul>
+
+<div class="section-head">HOST DISCOVERY</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Ping-sweep the lab subnet with nmap -sn 10.10.10.0/24 and save the live host list</li>
+  <li><input type="checkbox"> Sweep the same range again with -PE -PS443 -PA80 and note which extra probes matter on your net</li>
+  <li><input type="checkbox"> Confirm ARP is what nmap actually uses on the local ethernet, and say why</li>
+  <li><input type="checkbox"> Prove -Pn finds a host that drops all ping probes (firewall a lab box, then sweep)</li>
+  <li><input type="checkbox"> Pre-flight the range with -sL and verify the target math before any packet leaves</li>
+</ul>
+
+<div class="section-head">PORT SCANNING</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Recite all six port states and what each one means, from memory</li>
+  <li><input type="checkbox"> SYN-scan a lab host with sudo nmap -sS and label every port open, closed or filtered</li>
+  <li><input type="checkbox"> Run the same host as an unprivileged user and explain the connect() fallback</li>
+  <li><input type="checkbox"> UDP-scan the top 20 ports with sudo nmap -sU --top-ports 20 and expect open|filtered results</li>
+  <li><input type="checkbox"> Full-range scan one host with -p- --open -T4 and compare the runtime to the default 1000 ports</li>
+  <li><input type="checkbox"> ACK-scan with -sA and confirm it reports filtered/unfiltered, never open</li>
+</ul>
+
+<div class="section-head">VERSION DETECTION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Fingerprint one lab host with -sV and record service plus version for every open port</li>
+  <li><input type="checkbox"> Compare -sV, --version-light and --version-all on one odd port and note the trade-off</li>
+  <li><input type="checkbox"> Add -O --osscan-limit and record the guessed OS with its accuracy details</li>
+  <li><input type="checkbox"> Run -A once and name the four things it enabled: OS detection, version detection, scripts, traceroute</li>
+  <li><input type="checkbox"> Take one detected version and check it against NVD before believing the CVE headlines</li>
+</ul>
+
+<div class="section-head">NSE</div>
+<ul class="checklist">
+  <li><input type="checkbox"> List the 13 NSE categories and pick the right one for "safe recon" vs "known-vuln checking"</li>
+  <li><input type="checkbox"> Run sudo nmap -sC against the lab and read every script's output block</li>
+  <li><input type="checkbox"> Run --script vuln against the lab target and collect any VULNERABLE lines as candidate findings</li>
+  <li><input type="checkbox"> Exercise a script argument with --script-args (e.g. a custom http.useragent)</li>
+  <li><input type="checkbox"> Run sudo nmap --script-updatedb and know when it is needed</li>
+</ul>
+
+<div class="section-head">OUTPUT</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Save a full lab scan with -oA and confirm the .nmap, .xml and .gnmap files exist</li>
+  <li><input type="checkbox"> Grep the .gnmap file for live hosts and for every host with http open</li>
+  <li><input type="checkbox"> Kill a long scan mid-flight and resume it with --resume</li>
+  <li><input type="checkbox"> Re-scan the lab on a different day and diff the two .gnmap files to catch drift</li>
+</ul>
+`
+    },
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
