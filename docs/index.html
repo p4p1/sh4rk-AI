@@ -216,6 +216,13 @@ const COURSES = [
     tags: ["7 modules", "29-item runbook", "nmap", "home lab"],
     accent: "#39d353",
   },
+  {
+    title: "No Libc, No Mercy — build a PIC-compliant CRT from zero",
+    file: "no-libc-no-mercy/no-libc-no-mercy.html",
+    one: "C the freestanding way for maldev-level people: what runs before main, the norminette-adjacent course rules, the string family and the heap rebuilt by hand, dispatch tables and linked lists, then position independence proven in disassembly — a zero-relocation blob extracted with objcopy and loaded at ASLR-randomized addresses. Every command verified on gcc 16.1.1, ending in an exportable runbook.",
+    tags: ["12 modules", "26-item runbook", "freestanding C", "PIC"],
+    accent: "#FDDD00",
+  },
 ];
 const grid = document.getElementById("grid");
 for (const c of COURSES) {

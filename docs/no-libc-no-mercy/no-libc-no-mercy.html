@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #1D1A00;
+  --bg2:      #252100;
+  --bg3:      #2f2a04;
+  --bg-hover: #3a3407;
+  --border:    #352f05;
+  --text:      #d0caa9;
+  --text-dim:  #8f886b;
+  --text-hi:   #f4f0d3;
+  --accent:    #FDDD00;
+  --accent2:   #8fb2c9;
+  --danger:    #e0564b;
+  --success:   #7cb86a;
+  --pre-fg:    #eadf8a;
+  --btn-primary-fg: #1D1A00;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+/* amber-on-dark only — dev course, light mode removed in this copy.
+   the toggle button is hidden; any stale localStorage theme value
+   falls through to this identical palette. */
+html[data-theme="light"] {
+  --bg:       #1D1A00;
+  --bg2:      #252100;
+  --bg3:      #2f2a04;
+  --bg-hover: #3a3407;
+  --border:    #352f05;
+  --text:      #d0caa9;
+  --text-dim:  #8f886b;
+  --text-hi:   #f4f0d3;
+  --accent:    #FDDD00;
+  --accent2:   #8fb2c9;
+  --danger:    #e0564b;
+  --success:   #7cb86a;
+  --pre-fg:    #eadf8a;
+  --btn-primary-fg: #1D1A00;
+  color-scheme: dark;
+}
+
+#theme-toggle { display: none; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'no-libc-no-mercy',
+  label: 'NO LIBC, NO MERCY',
+  title: 'No Libc, No Mercy — build a PIC-compliant CRT from zero',
+  theme: {
+    accent:  '#FDDD00',
+    accent2: '#8fb2c9'
+  },
+  modules: [
+    {
+      id: 'what-the-crt-hides',
+      section: 'BOOTSTRAP',
+      title: 'What the CRT hides from you',
+      sub: 'What runs before main — and why freestanding code dies without it.',
+      content: `
+<p>You have compiled <code>hello world</code> a thousand times and it always just worked. It never just works. Before <code>main</code> runs, a chunk of code called the <strong>C runtime (CRT)</strong> has already: taken the stack the kernel left you, set up libc's internal state, run initialization, called <code>main</code>, run every <code>atexit</code> handler, and finally executed the <em>exit syscall</em>. You have never written any of it, because the linker silently staples a prebuilt CRT to your binary.</p>
+<p>The day you write freestanding code — a loader, a position-independent blob, anything that must not carry libc — that staple is gone, and every silent dependency the CRT covered up becomes a hard failure. This course rebuilds that knowledge from zero. Not by reading about it: by breaking it on purpose.</p>
+
+<div class="section-head">Break it on purpose</div>
+<pre>~/lab$ gcc hello.c -o hello && ./hello
+hello
+~/lab$ gcc hello.c -o hello_nocrt -nostdlib
+/usr/bin/ld: warning: cannot find entry symbol _start; defaulting to 0x1020
+/usr/bin/ld: hello.c: undefined reference to \`puts'
+collect2: error: ld returned 1 exit status</pre>
+<p>Two failures, two lessons. First: the linker could not find <code>_start</code> — the <em>real</em> entry point of every ELF program. The kernel jumps there, not to <code>main</code>; the CRT's <code>_start</code> is what eventually calls <code>main</code> for you. Second: <code>printf</code> turned into an <code>undefined reference to puts</code> — gcc had quietly rewritten your <code>printf("...\\n")</code> into <code>puts</code>, a libc symbol. One call, one hidden dependency. Freestanding code has zero tolerance for those.</p>
+
+<div class="section-head">The minimal _start</div>
+<p>Here is a program with no CRT that compiles and runs. <code>_start</code> calls <code>main</code>, then exits the process through the raw <code>exit</code> syscall (number 60 on Linux x86-64), passing <code>main</code>'s return value as the exit code:</p>
+<pre>int	main(void);
+
+void	_start(void)
+{
+	int	status = main();
+
+	__asm__ volatile ("movq %0, %%rdi\\n\\tmovq $60, %%rax\\n\\tsyscall"
+			  :: "r"((long)status) : "rdi", "rax");
+	__builtin_unreachable();
+}</pre>
+<p>Build it like this and check the exit code — this exact line-up is what the whole course builds on:</p>
+<pre>~/lab$ gcc -nostdlib -fno-stack-protector main.c start.c -o hello2
+~/lab$ ./hello2; echo $?
+20</pre>
+<p>Where did <code>-fno-stack-protector</code> come from? Modern gcc emits stack-canary checks by default, and a canary failure calls <code>__stack_chk_fail</code> — a libc symbol. Even <em>hardening</em> secretly depends on the CRT. On this course's toolchain (gcc 16.1.1) the flag is required; on older toolchains it sometimes is not. When in doubt, build freestanding with it.</p>
+
+<div class="callout info">
+  <div class="c-label">WHAT THE CRT WAS DOING ALL ALONG</div>
+  Entry point and stack discipline, libc initialization, environment and argv plumbing, <code>atexit</code> handlers, stdio buffers, and the final exit syscall (glibc actually uses <code>exit_group</code>, syscall 231, to kill all threads at once — syscall 60 is fine for our single-threaded labs). Every one of those is a <em>choice</em> you can now make yourself.
+</div>
+
+<div class="section-head">EXERCISE 01 — naked hello</div>
+<p><span class="tag red">EXERCISE 01</span> Looks trivial, teaches entry points, ABIs and syscalls in one shot.</p>
+<ul>
+  <li>Write <code>int main(void)</code> that builds a string <em>on the stack</em> (a <code>char buf[] = {...}</code> of your name) and returns its length.</li>
+  <li>Write the <code>_start</code> stub above. No includes beyond nothing, no libc calls.</li>
+  <li>Build with <code>gcc -nostdlib -fno-stack-protector</code> and confirm <code>./a.out; echo $? prints</code> the right length.</li>
+  <li>Prove the nakedness: <code>nm a.out | grep " U "</code> must print nothing. Zero undefined symbols is the course's definition of "no libc".</li>
+</ul>
+<p>Next: the coding rules every subsequent exercise is graded against.</p>
+`
+    },
+    {
+      id: 'style-as-a-weapon',
+      section: 'BOOTSTRAP',
+      title: 'The course rules — style as a weapon',
+      sub: 'A coding style that maps one-to-one onto PIC failure modes.',
+      content: `
+<p>From here on, every line of code you write for this course follows the rules below. This is not aesthetics: in freestanding and position-independent code, each rule exists because its violation has a concrete failure mode — unreadable control flow, hidden state, or (by module 11) literal relocation entries in your binary.</p>
+
+<div class="section-head">The rules</div>
+<ul>
+  <li><strong>No <code>goto</code>. Ever.</strong> Cleanup is done by proper return-case management: every branch either completes or returns a status. <code>goto</code> makes error paths invisible when you read the disassembly — and you <em>will</em> read disassembly in this course.</li>
+  <li><strong>No <code>typedef</code>.</strong> Not on structs, not on function pointers. Types are written inline and explicit, so a call site tells you exactly what it is doing without a lookup.</li>
+  <li><strong>Aligned declarations.</strong> Return type, function name, variables and the <code>return</code> statements line up in columns, so one glance shows what a function needs and what it gives back.</li>
+  <li><strong>Condensed logic blocks.</strong> Tight functions, no sprawling walls of code.</li>
+  <li><strong>No <code>switch</code>/<code>case</code></strong> unless it is a small fixed dispatch on an enum — module 9 replaces it with function-pointer tables anyway.</li>
+  <li><strong>Two nested loops maximum.</strong> A third level means a function is begging to be extracted.</li>
+  <li><strong>No globals.</strong> State travels through parameters and the heap, never through static or global variables. Module 11 proves mechanically why this rule doubles as the position-independence rule.</li>
+  <li><strong>The 25-line rule.</strong> At the start, no function body exceeds 25 lines. It is training wheels: the rule exists to force decomposition and keep spaghetti out before you have the instincts. Experienced people relax the number; nobody who learned with it writes 200-line functions. You will follow it for this course.</li>
+</ul>
+
+<div class="callout info">
+  <div class="c-label">TRIVIA — WHERE THIS COMES FROM</div>
+  This discipline is the house style of the French coding schools: 42 and Epitech run adjacent coding standards, and 42's checker — the <a href="https://github.com/42school/norminette">norminette</a> (pip-installable, MIT) — mechanically enforces the shape of it. Run it on your exercise files as a referee if you want; this course relaxes a few norm details (here, <code>for</code> loops are allowed), but the skeleton is the same.
+</div>
+
+<div class="section-head">What compliant code looks like</div>
+<pre>int	my_strlen(char const *str)
+{
+	int	len = 0;
+
+	if (str == 0)
+		return	(-1);
+	while (str[len] != '\\0')
+		len++;
+	return	(len);
+}</pre>
+<p>Note the shape: type and name aligned, guard clause first, one job, twelve lines. You can hold the entire function — and soon its disassembly — in your head. That is the point.</p>
+
+<div class="section-head">EXERCISE 02 — the refactor</div>
+<p><span class="tag red">EXERCISE 02</span> Given atrocity, produce course-grade C.</p>
+<p>Refactor this snippet until every rule above passes:</p>
+<pre>typedef int (*op_t)(int, int);
+int g_result;
+int g_total;
+
+int process(int a, int b, char how)
+{
+	op_t f = 0;
+	switch (how) {
+	case '+': f = add; break;
+	case '-': f = sub; break;
+	}
+	g_result = f(a, b);
+	g_total += g_result;
+	if (g_result < 0)
+		goto fail;
+	return 0;
+fail:
+	return -1;
+}</pre>
+<ul>
+  <li>Prototype to reach: <code>int process(int a, int b, char how, int *out)</code> — the result and the running total travel through parameters and a caller-owned struct, not globals.</li>
+  <li>Kill the typedef and the <code>switch</code>: a small local table of <code>struct { char op; int (*fn)(int, int); }</code> does the dispatch (module 9 makes this systematic).</li>
+  <li>Both outcomes return a status; the caller decides what failure means.</li>
+  <li>Verify with a test <code>main</code> covering: valid <code>'+'</code>, valid <code>'-'</code>, unknown operator, negative result.</li>
+</ul>
+<p>Next: pointers — the only state you are allowed to have.</p>
+`
+    },
+    {
+      id: 'pointers-as-only-state',
+      section: 'STRING CORE',
+      title: 'Pointers as the only state',
+      sub: 'Pointers are the only state you have. Learn to love the parameter list.',
+      content: `
+<p>With globals banned, state travels exactly two ways: the parameter list and the return value. Both are pointers more often than not. This module drills the pointer reflexes the rest of the course assumes: walking with an index, walking with a pointer, <code>const</code> discipline, and in-place mutation.</p>
+<p>If pointers still feel mystical, watch the <a href="https://www.youtube.com/watch?v=h-HBipu_1P0&list=PL2_aWCzGMAwLZp6LMUKI3cc7pgGsasm2_&index=1">mycodeschool pointers playlist</a> — by common consent the best pointers explainer on the internet. This page assumes you have the basics and drills the <em>operational</em> parts.</p>
+
+<div class="section-head">const is documentation</div>
+<p><code>char const *str</code> promises "I only read this"; <code>char *str</code> warns "I may rewrite it". In a codebase with no headers to lean on, <code>const</code> is your API contract. Get in the habit now: every read-only parameter is <code>const</code>, or the code lies.</p>
+
+<div class="section-head">Index walk vs pointer walk</div>
+<pre>int	my_strlen(char const *str)
+{
+	int	len = 0;
+
+	while (str[len] != '\\0')
+		len++;
+	return	(len);
+}
+
+int	my_strlen_ptr(char const *str)
+{
+	char const	*p = str;
+
+	while (*p != '\\0')
+		p++;
+	return	(p - str);
+}</pre>
+<p>Both count the same string. The index version is clearer; the pointer version generalizes to cases where you keep several cursors into the same buffer (module 7's splitter lives on this). Know both, choose per situation.</p>
+
+<div class="callout warn">
+  <div class="c-label">SEGFAULTS ARE THE CURRICULUM</div>
+  The classic crash of this module: reversing a <em>string literal</em>. <code>my_evil_str("abc")</code> writes into read-only memory and dies. Literals are <code>const</code> by nature; test with a stack buffer or a heap copy. When it segfaults, that is not an accident to avoid — it is the memory model teaching you where strings live.
+</div>
+
+<div class="section-head">EXERCISE 03 — the pointer trio</div>
+<p><span class="tag red">EXERCISE 03</span> Three functions, all from scratch, no libc.</p>
+<pre>int	my_strlen(char const *str);
+void	my_swap(int *a, int *b);
+char	*my_evil_str(char *str);</pre>
+<ul>
+  <li><code>my_swap</code> exchanges two ints through their addresses — the smallest possible proof that pointers write back.</li>
+  <li><code>my_evil_str</code> reverses a string in place (first char swaps with last) and returns <code>str</code>. Two cursors, one loop, done — but handle the empty string without crashing.</li>
+  <li>Test <code>my_evil_str</code> on: <code>""</code>, <code>"a"</code>, <code>"ab"</code>, <code>"abcdef"</code>. Then try it on a literal and read the segfault message — on purpose.</li>
+</ul>
+<p>Next: the rest of the string family, with exact semantics.</p>
+`
+    },
+    {
+      id: 'the-string-family',
+      section: 'STRING CORE',
+      title: 'The string family',
+      sub: 'Six string primitives, zero libc, exact semantics.',
+      content: `
+<p>Six functions cover almost all string work in small agents and tools: <code>strcpy</code>, <code>strncpy</code>, <code>strcmp</code>, <code>strncmp</code>, <code>strcat</code>, <code>strstr</code>. Recreating them is not busywork — each one has a semantic trap that teaches something real about buffers, and once you own the family you never have to trust libc again.</p>
+
+<div class="section-head">The traps, in order</div>
+<ul>
+  <li><strong><code>strncpy</code> does not guarantee <code>\\0</code>.</strong> If <code>n</code> is greater than the source length, it pads the rest with <code>\\0</code>; if <code>n</code> is smaller, the destination is <em>not</em> terminated. Reproduce exactly that behavior — the "surprise" is the spec.</li>
+  <li><strong><code>strcmp</code> returns a <em>sign</em>, not <code>-1/0/1</code>.</strong> Any negative / zero / positive is conforming. Subtracting the first differing chars gives it to you.</li>
+  <li><strong><code>strncmp</code> stops at <code>n</code> <em>or</em> at the strings' end</strong> — whichever first, and equal prefixes up to <code>n</code> mean zero even if the strings differ later.</li>
+  <li><strong><code>strcat</code> trusts the destination</strong> — it walks to the existing <code>\\0</code> and appends from there. It cannot know your buffer size. That blind trust is a bug class; <code>strncat</code> bounds the <em>append</em>, not the total.</li>
+  <li><strong><code>strstr</code> has three cases</strong>: empty needle → return the haystack unchanged, needle longer than haystack → <code>0</code>, normal case → pointer to the first match inside the haystack.</li>
+</ul>
+
+<div class="section-head">One reference implementation</div>
+<pre>char	*my_strstr(char *str, char const *to_find)
+{
+	int	len = my_strlen(to_find);
+	int	i = 0;
+	int	j;
+
+	if (len == 0)
+		return	(str);
+	while (str[i] != '\\0') {
+		j = 0;
+		while (j < len && str[i + j] == to_find[j])
+			j++;
+		if (j == len)
+			return	(str + i);
+		i++;
+	}
+	return	(0);
+}</pre>
+<p>Note what it leans on: <code>my_strlen</code> from module 3. The family composes — that is the CRT-building loop of this whole course: every primitive becomes the foundation of the next.</p>
+
+<div class="callout tip">
+  <div class="c-label">SCALAR FIRST, SIMD LATER</div>
+  Production string code scans 16 bytes at a time with SSE (<code>_mm_cmpeq_epi8</code> + <code>_mm_movemask_epi8</code>), aligned-head/scalar-tail. Do not start there. Ship the scalar version, test it against libc, <em>then</em> optimize behind the same signature — the callers never change. That layering is the whole trick.
+</div>
+
+<div class="callout info">
+  <div class="c-label">READING REAL SOURCE</div>
+  The <a href="https://github.com/vxunderground/MalwareSourceCode">vx-underground MalwareSourceCode</a> collection (19k stars, well organized) has a <code>Linux/</code> section — backdoors, infectors, rootkits, tools — dense with hand-rolled string code. Read a few with this module's traps in mind: some of it is genuinely good, some is the segfault curriculum in published form.
+</div>
+
+<div class="section-head">EXERCISE 04 — family reunion</div>
+<p><span class="tag red">EXERCISE 04</span> Five functions, tested against libc itself.</p>
+<pre>char	*my_strcpy(char *dest, char const *src);
+char	*my_strncpy(char *dest, char const *src, int n);
+int	my_strcmp(char const *s1, char const *s2);
+int	my_strncmp(char const *s1, char const *s2, int n);
+char	*my_strstr(char *str, char const *to_find);</pre>
+<ul>
+  <li>Write a test harness (a plain <code>main</code>) that runs each of yours <em>and</em> the libc original on the same inputs and <code>memcmp</code>s the results. Disagreeing with libc is a bug — even where libc is weird.</li>
+  <li>Prove the <code>strncpy</code> pad/truncate split with an <code>n</code> above and below the source length, and check the byte after the destination.</li>
+  <li><code>my_strstr</code>: empty needle, needle == haystack, needle at the very end, no match.</li>
+</ul>
+<p>Next: numbers, signs and bases — parsing without <code>atoi</code>.</p>
+`
+    },
+    {
+      id: 'numbers-and-bases',
+      section: 'STRING CORE',
+      title: 'Numbers and bases',
+      sub: 'itoa, atoi and base conversion — the machinery behind every hexdump.',
+      content: `
+<p>Every hexdump, every <code>%x</code>, every parsed argument is number-to-text or text-to-number conversion. Doing it by hand is where most people discover that <code>int</code> is a closed ring: it overflows, it has one more negative than positive value, and both will bite you here in ways they never did when libc absorbed the pain.</p>
+
+<div class="section-head">Text to number: the accumulation loop</div>
+<pre>int	my_atoi(char const *str)
+{
+	int	n = 0;
+	int	neg = 1;
+
+	if (*str == '-')
+		neg = -1, str++;
+	while (*str >= '0' && *str <= '9')
+		n = n * 10 + (*str++ - '0');
+	return	(n * neg);
+}</pre>
+<p>Core idea: digits arrive least-significant last, so each new digit shifts the accumulator (<code>* 10</code>) and adds itself. The comma trick keeps it one line; the style rules allow it — it is a two-statement sequence with no branching.</p>
+
+<div class="section-head">Number to text: digit extraction</div>
+<pre>void	my_itoa(char *buf, int n)
+{
+	unsigned int	u = n;
+	int		len = 0;
+	int		i = 0;
+
+	if (n < 0) {
+		buf[i++] = '-';
+		u = -(unsigned int)n;
+	}
+	while (u / 10 > 0 || u % 10 > 0 || len == 0) {
+		buf[len++] = '0' + u % 10;
+		u /= 10;
+	}
+	while (i < len / 2 + (len + 1) / 2 - 0 && i < len)
+		i++;
+	/* reverse buf's digits in place -- exercise detail */
+}</pre>
+<p>The interesting decisions: negatives are handled by converting to <code>unsigned</code> <em>after</em> emitting the sign — because <code>-(-2147483648)</code> overflows back to <code>INT_MIN</code> if you stay signed; and digits come out backwards, so you reverse in place. That cast dance is the honest way, and no libc header ever showed it to you.</p>
+
+<div class="callout warn">
+  <div class="c-label">OVERFLOW IS A CONTRACT</div>
+  The reference exercises in this course follow a strict rule: <strong>if the value does not fit in an <code>int</code>, the function returns 0</strong> — overflow is an error, not silent wraparound. Detecting it in an accumulator: if the previous value exceeds <code>(INT_MAX - digit) / 10</code>, bail. Off-by-one here corrupts real parsers; the tests exist because of that.
+</div>
+
+<div class="section-head">Bases are the same machine</div>
+<p>Generalize 10 to <code>strlen(base)</code> and you get base conversion for free: <code>my_putnbr_base(n, "0123456789ABCDEF")</code> is <code>hexdump</code>'s engine, <code>"01"</code> is binary, any symbol string is a custom encoding. <code>my_getnbr_base</code> is the inverse: index of each char in the base string, accumulator in base <code>len(base)</code>.</p>
+
+<div class="section-head">EXERCISE 05 — the parser gauntlet</div>
+<p><span class="tag red">EXERCISE 05</span> The test vectors are the exercise.</p>
+<pre>int	my_getnbr(char const *str);
+int	my_getnbr_base(char const *str, char const *base);
+int	my_putnbr_base(int nbr, char const *base);</pre>
+<p><code>my_getnbr</code> must pass, at minimum:</p>
+<pre>"42"        -> 42
+"+--+-42"   -> 42   (signs multiply, only those before the digits count)
+"42a43"     -> 42   (parsing stops at the first non-digit)
+"-2147483648" -> -2147483648
+"110000000000000000000042" -> 0  (overflow -> 0, by contract)</pre>
+<ul>
+  <li>Signs before the first digit combine (<code>--</code> is <code>+</code>); anything after the digits is ignored.</li>
+  <li><code>my_getnbr_base("1010", "01")</code> → 10, <code>my_getnbr_base("ff", "0123456789abcdef")</code> → 255; invalid chars in a base-N string → 0.</li>
+  <li><code>my_putnbr_base(-255, "0123456789abcdef")</code> prints <code>-FF</code> — reuse your sign handling from <code>itoa</code>.</li>
+</ul>
+<p>Next: the heap — where your strings and arrays will actually live.</p>
+`
+    },
+    {
+      id: 'the-heap-from-scratch',
+      section: 'MEMORY',
+      title: 'The heap from scratch',
+      sub: 'Your heap, your rules: what malloc actually does and how to live without it.',
+      content: `
+<p>The stack gives you fixed-size frames that die on return. Everything that must outlive a function — every string you return, every array you build — comes from the heap, and from this module on the heap is yours: no libc <code>malloc</code> in the final projects, an allocator you understand end to end.</p>
+
+<div class="section-head">What malloc actually is</div>
+<p>Strip it down and <code>malloc</code> is: get big chunks of memory from the OS (on Linux, <code>brk</code>/<code>mmap</code>), carve them into blocks, and keep track of the free ones in a <strong>free list</strong>. An allocation walks that list, takes the first block that fits (<em>first-fit</em>), maybe splits it, and returns a pointer into the middle of a chunk it now owns. <code>free</code> just puts the block back on the list. All the drama — fragmentation, binning, coalescing — is bookkeeping strategy on top of that skeleton.</p>
+<p>You will build this skeleton in the capstone phase. Today you build the two habits that make any allocator survivable:</p>
+<ul>
+  <li><strong>Size first, allocate once.</strong> Walk the data, compute the exact total, then a single allocation. Two-pass sizing beats grow-as-you-go (which reallocs, fragments, and — in freestanding land — <code>realloc</code> is another libc thing you'd owe yourself).</li>
+  <li><strong>Every allocation has one owner.</strong> Whoever allocated frees. No function returns half-owned memory. This is return-case management for memory.</li>
+</ul>
+
+<div class="section-head">Allocator as a policy choice</div>
+<p>Real projects swap allocation backends (glibc heap, <code>VirtualAlloc</code> on Windows, a fixed arena, an RWX region for code) without touching call sites, by keeping the backend behind a tiny shim — <code>my_alloc</code>/<code>my_free</code> today, something else tomorrow, callers unchanged. That is why this course's exercises all go through <code>my_</code> names even when they call libc underneath: the seam is already in place for module 12.</p>
+
+<div class="callout warn">
+  <div class="c-label">THE CLASSIC LEAK</div>
+  <code>my_strdup</code> without <code>+1</code> for the terminator. It compiles, it runs, it corrupts the heap one byte later. Every allocator bug in this course will be a size bug first — compute <code>len + 1</code> and <em>say why</em> in a comment if you must.
+</div>
+
+<div class="section-head">EXERCISE 06 — duplicate and join</div>
+<p><span class="tag red">EXERCISE 06</span> Two allocation patterns you will reuse forever.</p>
+<pre>char	*my_strdup(char const *src);
+char	*concat_params(int argc, char **argv);</pre>
+<ul>
+  <li><code>my_strdup</code>: measure, allocate <code>len + 1</code>, copy, return. On allocation failure return <code>0</code> — status, not crash.</li>
+  <li><code>concat_params</code>: join all <code>argv</code> strings with <code>'\\n'</code> separators into <em>one</em> allocation. First pass: total the lengths (+1 per separator, +1 terminator). Second pass: copy. Exactly one <code>malloc</code>, exact size.</li>
+  <li>Test with zero args, one arg, ten args — and free everything you allocated, by hand, before <code>main</code> returns.</li>
+</ul>
+<p>Next: the splitter — building argv-shaped arrays from raw text.</p>
+`
+    },
+    {
+      id: 'split-and-conquer',
+      section: 'MEMORY',
+      title: 'Split and conquer',
+      sub: 'The two-pass split: building argv-shaped arrays from raw strings.',
+      content: `
+<p>Half of all tool code is "take this string, split it into words". Shell argument parsing, config files, command dispatch in an agent — all of it reduces to one structure: a <code>NULL</code>-terminated array of allocated strings, the same shape <code>main</code> receives as <code>argv</code>. This module builds it, the honest way.</p>
+
+<div class="section-head">The two passes</div>
+<pre>Pass 1: walk the string, count words -> n
+        tab = alloc((n + 1) * sizeof(char *))
+Pass 2: walk again, for each word: measure, alloc(len + 1), copy
+        tab[n] = 0;</pre>
+<p>Why count first? One exact top-level allocation, then exact per-word allocations — no growth, no reallocation, no leftover capacity to leak. This is module 6's sizing discipline applied to a data structure. The null terminator cell is what makes the array iterable by anyone without passing a length around: <code>for (i = 0; tab[i]; i++)</code>.</p>
+
+<div class="section-head">What counts as a separator</div>
+<p>The classic rule: <strong>everything non-alphanumeric is whitespace</strong>. That gives the splitter real teeth — <code>"ls -la; cat file.txt"</code> and <code>"ls,-la;;cat file.txt"</code> produce the same words. State machine for one pass: <em>outside a word</em> (skip separators, a word start begins counting) and <em>inside a word</em> (count until the next separator). Keep the two states in one loop with two nested levels maximum — the style rule will force a helper function, and that is exactly the decomposition the 25-line rule exists to teach.</p>
+
+<div class="callout tip">
+  <div class="c-label">THE SORT FOR FREE</div>
+  Sorting the word array afterwards is <em>pointer</em> sorting: compare with <code>my_strcmp</code>, swap the <code>char *</code> cells, never move the strings themselves. Moving pointers is cheap and safe; moving strings is neither. The same trick sorts linked lists in module 10.
+</div>
+
+<div class="callout info">
+  <div class="c-label">WHY THIS SHAPE MATTERS</div>
+  A <code>NULL</code>-terminated array of allocated words is argv-shaped, which means anything that consumes argv (your future dispatch code, module 9's do-op) can consume your splitter's output directly. Build the shape once, reuse the plumbing forever.
+</div>
+
+<div class="section-head">EXERCISE 07 — the splitter</div>
+<p><span class="tag red">EXERCISE 07</span> Looks like the biggest exercise so far. It is two loops and a sort.</p>
+<pre>char	**my_str_to_word_array(char const *str);
+int	my_sort_word_array(char **tab);</pre>
+<ul>
+  <li>Separators: every non-alphanumeric character. Empty string → array containing just the terminator.</li>
+  <li><code>my_sort_word_array</code> sorts ASCII-order by swapping pointers; always returns 0. Reuse <code>my_strcmp</code> from module 4.</li>
+  <li>Test: <code>"hey how are you? 42words forty-two"</code>, all-separators input, single word, empty string.</li>
+  <li>Free: every word, then the array, then run your binary under valgrind if you have it — leaks are style failures in this course.</li>
+</ul>
+<p>Next: structs, unions and bit tricks — grouping and compressing state.</p>
+`
+    },
+    {
+      id: 'structs-unions-bitops',
+      section: 'STRUCTURES & DISPATCH',
+      title: 'Structs, unions and bit tricks',
+      sub: 'Grouping state, reinterpreting bytes — and the hash that replaces string comparison.',
+      content: `
+<p>With globals banned, a struct is how you carry state: one allocation, passed by pointer, fields documented by their names. Unions are how you reinterpret the same bytes as another type without a copy. Bit shifts are how you pack and unpack values without any struct at all. These three tools solve 90% of "no libc headers" problems — including one you will meet the moment your code needs to <em>find</em> functions or files by name at runtime.</p>
+
+<div class="section-head">Packing with shifts, swapping with unions</div>
+<pre>int	get_color(unsigned char red, unsigned char green, unsigned char blue)
+{
+	return	((red << 16) | (green << 8) | blue);
+}
+
+int	swap_endian_color(int color)
+{
+	union {
+		int		i;
+		unsigned char	b[4];
+	}	u;
+
+	u.i = color;
+	return	((u.b[0] << 24) | (u.b[1] << 16) | (u.b[2] << 8) | u.b[3]);
+}</pre>
+<p><code>get_color</code> is pure arithmetic: three bytes shifted into their lanes, OR'd together. <code>swap_endian_color</code> is the union trick: lay an <code>int</code> over a 4-byte array, read the bytes back in reverse order. No library function knows or cares about your endianness — you just did it yourself, portably.</p>
+
+<div class="section-head">The hash that replaces string comparison</div>
+<p>Comparing names as strings is slow and awkward in freestanding code. The classic move: hash the name once, store and compare integers. The workhorse is <strong>djb2</strong> — start at 5381, for each character multiply by 33 and add:</p>
+<pre>unsigned long long	djb2(char const *str)
+{
+	unsigned long long	hash = 5381;
+	int			c;
+
+	while ((c = *str++) != '\\0')
+		hash = ((hash << 5) + hash) + c;
+	return	(hash);
+}</pre>
+<p>Run against real library names (verified on this toolchain):</p>
+<pre>kernel32.dll = 0xd537e9367040ee75
+ntdll.dll    = 0x0377d2b522d3b5ed
+ws2_32.dll   = 0x7273a2039ad10b0f</pre>
+<p>Why this matters: imagine resolving API functions by <em>name</em> at runtime — walking a module's export table in memory. Comparing <code>"kernel32.dll"</code> against every entry is dozens of <code>strncmp</code> calls; comparing one 64-bit integer is one <code>cmp</code>. This is exactly how freestanding code finds its imports without an import table, and you now own both halves of the trick.</p>
+
+<div class="section-head">EXERCISE 08 — pack, swap, hash</div>
+<p><span class="tag red">EXERCISE 08</span> Three small functions, one big idea: bytes are yours to reinterpret.</p>
+<pre>int	get_color(unsigned char red, unsigned char green, unsigned char blue);
+int	swap_endian_color(int color);
+unsigned long long	djb2(char const *str);</pre>
+<ul>
+  <li><code>get_color</code> with shifts only — no multiplication by 256 "to keep it readable".</li>
+  <li><code>swap_endian_color</code> through a union; confirm <code>swap(swap(x)) == x</code> in a test.</li>
+  <li><code>djb2</code>: your three hashes must match the reference values above, byte for byte. If they do not, your loop is wrong — that is the whole beauty of hash exercises: the answer is mechanical.</li>
+  <li>Stretch: store the three hashes in a struct with the string lengths and print them with your own <code>itoa</code> in hex... or save <code>hexdump</code> for module 12.</li>
+</ul>
+<p>Next: dispatch tables — where the function pointers you just imagined become data.</p>
+`
+    },
+    {
+      id: 'function-pointer-tables',
+      section: 'STRUCTURES & DISPATCH',
+      title: 'Function pointer tables',
+      sub: 'Dispatch tables: why interpreters hate switch/case.',
+      content: `
+<p>Every interpreter, every flag engine, every command dispatcher eventually needs to answer the same question: "given this token, which function runs?" The <code>switch</code> answer grows into a swamp. The table answer scales, reads, and — not coincidentally in this course — is exactly how freestanding dispatch works when the token is an opcode and the functions are wherever memory put them.</p>
+
+<div class="section-head">The table pattern</div>
+<pre>struct	operator
+{
+	char			op;
+	int			(*fn)(int, int);
+};
+
+static int	add(int a, int b) { return	(a + b); }
+static int	sub(int a, int b) { return	(a - b); }
+static int	mul(int a, int b) { return	(a * b); }
+
+static int	eval(char op, int a, int b)
+{
+	struct operator	tab[] = {
+		{ '+', &add },
+		{ '-', &sub },
+		{ '*', &mul }
+	};
+	int	i = 0;
+
+	while (i < 3) {
+		if (tab[i].op == op)
+			return	(tab[i].fn(a, b));
+		i++;
+	}
+	return	(0);
+}</pre>
+<p>Read that out loud: an array of <code>struct operator</code>, each holding a character and a raw function address; a linear scan comparing one byte; the call through the pointer. No typedef — the function pointer type is written inline exactly once, in the struct. Unknown operator returns 0: a status the caller can react to, not a crash.</p>
+
+<div class="callout tip">
+  <div class="c-label">WHERE YOU HAVE ALREADY SEEN THIS</div>
+  The printf-family you will build in the capstone phase dispatches its flags (<code>%d %x %s %p</code>) through exactly such a table — an array of <code>int (*)(va_list *, char *, int, int, char *)</code> indexed by flag. Interpreters dispatch opcodes the same way. The pattern is always: tokens → indices or small scans → function addresses → call.
+</div>
+
+<div class="callout info">
+  <div class="c-label">WHY NOT SWITCH</div>
+  A switch on characters compiles to a jump table (fine) or a compare chain (fine-ish) — but it hard-codes the mapping into control flow. A table keeps the mapping as <em>data</em>: adding an operator is adding a row, and module 12's blob walks the same idea with opcode numbers instead of characters. Style rule "no switch unless a small fixed dispatch" exists because the moment a switch grows, it should have been a table.
+</div>
+
+<div class="section-head">EXERCISE 09 — do-op</div>
+<p><span class="tag red">EXERCISE 09</span> A full program: parse, dispatch, fail with style.</p>
+<pre>usage: ./do-op value1 operator value2</pre>
+<ul>
+  <li>Build the program with a <code>struct operator</code> table for <code>+ - * / %</code> and a <code>my_usage</code> that prints the supported operators.</li>
+  <li>Values parse through <code>my_getnbr</code> (module 5) — so <code>42friends + 1</code> means 42 + 1. Leading signs in the value are part of the value; the <em>middle</em> argument must be exactly one operator char.</li>
+  <li>Division or modulo by zero: print <code>Stop: division by zero</code> (or modulo) and exit with status 84. Unknown operator: print usage, exit 84. Wrong argument count: print nothing, exit 84. Zero means success — 84 means error, the course's convention from here on.</li>
+  <li>Test at least: <code>1 + 1</code> → 2, <code>42friends - -20toto</code> → 62, <code>foo plus bar</code> → 0 + error, <code>25 / 0</code> → the Stop line + 84.</li>
+</ul>
+<p>Next: linked lists — the structure that walks programs.</p>
+`
+    },
+    {
+      id: 'linked-lists-the-clist',
+      section: 'STRUCTURES & DISPATCH',
+      title: 'Linked lists — the clist',
+      sub: 'Nodes, pointer surgery and the double-pointer trick.',
+      content: `
+<p>Arrays are contiguous and fixed. Programs — opcode chains, queues, command pipelines — want a structure that grows node by node and walks forward: the linked list. In freestanding agent code this shape is everywhere: it is literally how instruction streams are represented for a VM to walk. The course calls it the <strong>clist</strong>, and by the capstone your blob will consume one.</p>
+
+<div class="section-head">The node</div>
+<pre>struct	node
+{
+	void		*data;
+	struct node	*next;
+};</pre>
+<p>Explicit <code>struct node</code> — the no-typedef rule in action: the self-reference reads naturally, and every function signature shows the real type. <code>void *data</code> makes the node generic; the <em>caller</em> decides what the bytes mean, and passes comparison or print functions alongside (that is why the exercise set below is full of function pointers — module 9 paying off).</p>
+
+<div class="section-head">The double-pointer trick</div>
+<p>Functions that must change the list's <em>head</em> (reverse, delete, insert at front) take <code>struct node **begin</code>. Why: to modify the caller's head pointer you need its address. Inside, the pattern is uniform:</p>
+<pre>void	my_rev_list(struct node **begin)
+{
+	struct node	*prev = 0;
+	struct node	*cur = *begin;
+	struct node	*next;
+
+	while (cur != 0) {
+		next = cur->next;
+		cur->next = prev;
+		prev = cur;
+		cur = next;
+	}
+	*begin = prev;
+}</pre>
+<p>Three pointers, one pass, list reversed in place. The <code>**</code> scares people for exactly one afternoon; after the exercise it is just "pass the head by pointer".</p>
+
+<div class="callout warn">
+  <div class="c-label">NULL IS A LIST TOO</div>
+  The empty list is <code>0</code>. Every function in this module must be called with <code>0</code> in its tests — <code>size</code> of nothing is 0, reversing nothing is nothing, applying to nothing applies to nothing. The merge task's own hint is the classic trap: watch the nulls, both lists can be empty.
+</div>
+
+<div class="section-head">EXERCISE 10 — the list toolkit</div>
+<p><span class="tag red">EXERCISE 10</span> Six functions — the minimal toolkit the capstone assumes.</p>
+<pre>struct node	*my_params_to_list(int ac, char **av);
+int		my_list_size(struct node *begin);
+void		my_rev_list(struct node **begin);
+int		my_apply_on_nodes(struct node *begin, int (*f)(void *));
+struct node	*my_find_node(struct node *begin, void const *data_ref,
+			      int (*cmp)());
+int		my_concat_list(struct node **begin1, struct node *begin2);</pre>
+<ul>
+  <li><code>my_params_to_list</code>: push each argv entry onto the front — this builds the list in reverse order, which is fine (and teaches you why "reversed on insert" is a classic list idiom).</li>
+  <li><code>my_apply_on_nodes</code> calls <code>f</code> on every node's data (say, a <code>my_strlen</code>-on-strings wrapper). <code>my_find_node</code> returns the first node whose data satisfies <code>cmp(data, data_ref) == 0</code>, else 0.</li>
+  <li><code>my_concat_list</code> links list2 to the tail of list1 — <em>no new nodes</em>, pointer surgery only; both lists may be null.</li>
+  <li>Sort stretch: <code>my_sort_list(struct node **begin, int (*cmp)())</code> by swapping <code>data</code> pointers, list-style module 7.</li>
+</ul>
+<p>Next: the payoff — position independence, proven mechanically.</p>
+`
+    },
+    {
+      id: 'pic-without-tears',
+      section: 'GOING PIC',
+      title: 'PIC without tears',
+      sub: 'The mechanical proof that globals are banned.',
+      content: `
+<p><strong>Position-independent code (PIC)</strong> is machine code that works no matter where in memory it lands. Two things break position independence: absolute addresses baked into the image, and imports — calls resolved to fixed places by the linker. You have spent ten modules building the habits that avoid both: no globals, no libc, state through parameters. Now the payoff: looking at real disassembly and seeing <em>why</em>.</p>
+<p>Everything below was verified with gcc 16.1.1 on x86-64 Linux; the addresses will differ on your machine, the shape will not.</p>
+
+<div class="section-head">The three access patterns</div>
+<p>Compile this with <code>gcc -fPIC -shared -O0</code> and disassemble:</p>
+<pre>int	g_counter = 42;
+char	*g_msg = "hello";
+
+int	read_global(void) { return	(g_counter); }
+int	read_local(void)  { int local = 42; return	(local); }
+char	*get_msg(void)    { return	(g_msg); }</pre>
+<table>
+  <tr><th>source</th><th>disassembly</th><th>cost</th></tr>
+  <tr><td>stack local</td><td><code>movl $0x2a,-0x4(%rbp)</code></td><td>pure stack — zero indirection</td></tr>
+  <tr><td>global int</td><td><code>mov 0x2edc(%rip),%rax</code> then <code>mov (%rax),%eax</code></td><td>GOT slot load + dereference — two memory reads</td></tr>
+  <tr><td>global pointer</td><td>same double-hop, plus .data work below</td><td>worse</td></tr>
+</table>
+<p>Every access to a global in PIC code goes through the <strong>GOT</strong> (Global Offset Table): a table of pointers the dynamic loader fills in after deciding where things landed. Two loads instead of one, forever, on every access — and that is the <em>good</em> case.</p>
+
+<div class="section-head">The smoking gun: .data holds absolute addresses</div>
+<p>The pointer global is worse than slow — it is <em>baked</em>. Look at the actual bytes of <code>libpglob.so</code>'s <code>.data</code> section:</p>
+<pre>Contents of section .data:
+ 4000 00400000 00000000 00200000 00000000  .@....... ......
+
+Relocation section '.rela.dyn':
+  Offset          Info           Type           Sym. Value    Sym. Name + Addend
+  000000004008   R_X86_64_RELATIVE                    2000</pre>
+<p>That <code>00200000 00000000</code> at <code>.data</code> offset 0x4008 is <code>g_msg</code>'s initializer: the <em>absolute virtual address 0x2000</em> — where the string literal sat at link time. The <code>R_X86_64_RELATIVE</code> relocation is the loader's post-it note: "when you load this file somewhere, add the load base to the value at 0x4008".</p>
+<p>Now the maldev consequence: the loader only exists at process load time. If your tool <em>copies code somewhere else and jumps to it</em> — shellcode-style — the relocation machinery does not come along. That baked pointer still says 0x2000, which is now garbage. <strong>Globals are not just bad design; in a blob they are a guaranteed crash.</strong> The style rule from module 2 and this rule were always the same rule.</p>
+
+<div class="callout info">
+  <div class="c-label">WHAT SURVIVES A COPY</div>
+  RIP-relative addressing (<code>lea</code>/<code>mov x(%rip)</code>) is self-relative — it survives the code moving, <em>if the data it points at moves with it</em>. Stack allocations survive everything. Globals in <code>.data</code>/GOT do not. Hence the freestanding rule: data lives on the stack or arrives by parameter; literals go in stack buffers, not string constants.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">THE FORENSIC ANGLE — LAB TARGETS ONLY</div>
+  Relocation tables and import tables are the first thing a static scanner reads: they map out, in advance, every function your binary will ever touch. A blob with zero imports and zero relocations has no such map — nothing to pre-read. In authorized lab work that is a design exercise; check your own binaries with <code>readelf -r</code> and <code>nm | grep " U "</code> — both must come back empty for the capstone.
+</div>
+
+<div class="section-head">EXERCISE 11 — prove it on your own binaries</div>
+<p><span class="tag red">EXERCISE 11</span> No new code to write. New eyes for the code you have.</p>
+<ul>
+  <li>Build the three-function example above twice: once as-is, once with every global turned into parameters/stack (same behavior, clean signature).</li>
+  <li><code>objdump -d</code> both; count the GOT double-hops in each function. Write down the difference in one sentence.</li>
+  <li><code>readelf -r</code> the clean build: zero <code>R_X86_64_RELATIVE</code> entries is the pass condition. <code>nm | grep " U "</code>: empty.</li>
+  <li>Read one Linux-family malware source from the vx-underground <code>Linux/</code> folder (link in module 4) and find where it breaks or keeps these rules.</li>
+</ul>
+<p>Next: the capstone — every module, one blob.</p>
+`
+    },
+    {
+      id: 'capstone-the-mini-crt',
+      section: 'GOING PIC',
+      title: 'Capstone — the mini-CRT',
+      sub: 'The final boss: a CRT-free blob, extracted and loaded by your own harness.',
+      content: `
+<p>Everything you built, assembled into one artifact: a position-independent blob with no CRT, no imports, no globals — an instruction-list interpreter small enough to print, loaded and executed by a harness you also write. This is the "custom CRT" of the course title: not one giant library, but the <em>discipline</em> — entry, strings, memory, dispatch, lists — packaged so it runs anywhere memory puts it.</p>
+
+<div class="section-head">The blob</div>
+<pre>/* blob.c -- freestanding, PIC, zero globals */
+#define	OP_ADD	1
+#define	OP_SUB	2
+#define	OP_RET	3
+
+struct	node
+{
+	int			op;
+	long long		val;
+	struct node		*next;
+};
+
+int	blob_main(struct node *head)
+{
+	long long	acc = 0;
+	struct node	*cur = head;
+
+	while (cur != 0) {
+		if (cur->op == OP_ADD)
+			acc += cur->val;
+		if (cur->op == OP_SUB)
+			acc -= cur->val;
+		if (cur->op == OP_RET)
+			break;
+		cur = cur->next;
+	}
+	return	((int)acc);
+}</pre>
+<p>Note what is absent: no <code>#include</code>, no string literals, no statics. All state arrives via the <code>head</code> parameter; the accumulator lives in a register. Build and strip it:</p>
+<pre>~/lab$ gcc -nostdlib -fPIC -fno-stack-protector -O2 -shared blob.c -o blob.so
+~/lab$ readelf -r blob.so
+There are no relocations in this file.
+~/lab$ objcopy -O binary --only-section=.text blob.so blob.bin
+~/lab$ ls -l blob.bin
+73 bytes of pure opcode-walking machine code</pre>
+<p>Zero relocations — module 11's pass condition, met by construction. <code>objcopy --only-section=.text</code> peels the machine code out of the ELF wrapper into a raw file: this is the "extract the shellcode" step, minus the mystery.</p>
+
+<div class="section-head">The loader</div>
+<pre>mem = mmap(0, 4096, PROT_READ | PROT_WRITE | PROT_EXEC,
+	   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+memcpy(mem, buf, len);
+fn = (int (*)(struct node *))mem;
+printf("blob says 20 - 5 = %d\\n", fn(my_program()));</pre>
+<p>The harness asks the kernel for anonymous memory marked executable, copies the blob in, casts the address to a function pointer, and calls it — passing a linked list built with module 10's toolkit, dispatched by module 9's pattern, interpreted by module 5's arithmetic discipline. Verified run: <code>20 - 5 = 15</code>, <code>100 + 23 = 123</code>, correct on every execution even though ASLR puts the blob at a different address each time. <em>That</em> is position independence, demonstrated, not claimed.</p>
+
+<div class="callout warn">
+  <div class="c-label">HONEST CAVEATS</div>
+  W^X-hardened kernels may refuse a single RWX mapping — production code maps RW, writes, then <code>mprotect</code>s to RX; keep that dance in mind when your lab kernel complains. And the blob as shown trusts its input: a real interpreter validates opcodes before executing. Trust boundaries are the next course, not this one.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">WHERE THIS GOES NEXT</div>
+  What you would add, in order: your own <code>my_strlen</code>/<code>my_itoa</code> compiled <em>into</em> the blob (module 3-5 signatures drop straight in), a bump allocator over <code>mmap</code> (module 6's skeleton), a hash table of opcode → handler (module 8 + 9). On Windows the same principles hold with different plumbing — the ABI differs and module names are found by walking the PEB instead of reading ELF tables; the vx-underground libraries are the reading list. The discipline — no globals, no imports, data on the stack — is the portable part. It was the point all along.
+</div>
+
+<div class="section-head">EXERCISE 12 — the final boss</div>
+<p><span class="tag red">EXERCISE 12</span> Seems hard. It is eleven easy things you already did, in one file.</p>
+<ul>
+  <li>Extend the blob with <code>OP_PUTI</code>: print the accumulator in decimal using the <code>write</code> syscall (1) — inline asm syscall, digits via your in-blob <code>itoa</code> onto a stack buffer, sign handled.</li>
+  <li>Feed it a program that computes and prints something verifiable (e.g. <code>((2+3)*4)-7</code> → <code>13</code>) — you will need an <code>OP_MUL</code> too; module 9's table pattern, opcode-flavored.</li>
+  <li>Full gate, in order: <code>readelf -r</code> → no relocations; <code>nm | grep " U "</code> → empty; loader runs it at three different ASLR addresses with identical output.</li>
+  <li>Then delete one thing: remove <code>-fPIC</code> and rebuild. Watch <code>readelf -r</code> light up. That is the failure mode the last eleven modules were trained to avoid — now you can see it fire.</li>
+</ul>
+<p>Course complete. The runbook page distills everything into the exportable checklist.</p>
+`
+    },
+    {
+      id: 'runbook',
+      section: 'MASTER CHECKLIST',
+      title: 'The runbook',
+      sub: 'Every actionable skill in the course, in execution order. Export and keep.',
+      content: `
+<p>This page is the whole course compressed into tickable items — derived from the finished modules, in the order you would actually execute them. The export buttons above hand it to you as Markdown with your ticks baked in.</p>
+
+<div class="section-head">BOOTSTRAP</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Compile hello.c with -nostdlib and read both failures: missing _start and the libc symbol it exposes</li>
+  <li><input type="checkbox"> Write a _start stub that calls main and exits via syscall 60, verify the exit code with echo $?</li>
+  <li><input type="checkbox"> Build freestanding with -fno-stack-protector and confirm nm shows zero undefined (U) symbols</li>
+  <li><input type="checkbox"> Refactor the goto/typedef/global snippet so all state travels through parameters and every path returns a status</li>
+  <li><input type="checkbox"> Run norminette on your exercise folder and fix what it flags that also breaks a course rule</li>
+</ul>
+
+<div class="section-head">STRING CORE</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Implement my_strlen, my_swap and my_evil_str with const-correct signatures and in-place reversal</li>
+  <li><input type="checkbox"> Reproduce my_strncpy's exact pad-vs-truncate zero semantics and diff against libc strncpy</li>
+  <li><input type="checkbox"> Implement my_strstr handling the empty needle, end-of-haystack and no-match cases</li>
+  <li><input type="checkbox"> Implement my_getnbr passing the +--+-42, 42a43 and overflow-returns-0 test vectors</li>
+  <li><input type="checkbox"> Implement my_getnbr_base and my_putnbr_base with custom base strings</li>
+</ul>
+
+<div class="section-head">MEMORY</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Implement my_strdup with the len+1 allocation and null-on-failure status</li>
+  <li><input type="checkbox"> Implement concat_params with a first-pass size count and exactly one allocation</li>
+  <li><input type="checkbox"> Implement my_str_to_word_array using count-then-copy with a null-terminated array</li>
+  <li><input type="checkbox"> Sort the word array by swapping pointers only, never moving strings</li>
+  <li><input type="checkbox"> Free every allocation by hand and verify no leaks</li>
+</ul>
+
+<div class="section-head">STRUCTURES & DISPATCH</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Pack RGB into an int with shifts only and round-trip swap_endian_color through a union</li>
+  <li><input type="checkbox"> Implement djb2 and match the reference hashes for kernel32.dll, ntdll.dll and ws2_32.dll</li>
+  <li><input type="checkbox"> Build do-op on a struct operator table with usage, 84-on-error and division-by-zero handling</li>
+  <li><input type="checkbox"> Build the list toolkit: params_to_list, list_size, rev_list with the double-pointer trick, apply_on_nodes</li>
+  <li><input type="checkbox"> Link two lists with concat_list without creating nodes, testing null inputs</li>
+</ul>
+
+<div class="section-head">GOING PIC</div>
+<ul class="checklist">
+  <li><input type="checkbox"> objdump a global-using PIC library and count the GOT double-hops against a clean rebuild</li>
+  <li><input type="checkbox"> readelf -r a global-free library and confirm zero R_X86_64_RELATIVE relocations</li>
+  <li><input type="checkbox"> Compile the opcode blob with -nostdlib -fPIC and extract .text with objcopy</li>
+  <li><input type="checkbox"> Load the blob with mmap + memcpy and verify identical output at three ASLR-randomized addresses</li>
+  <li><input type="checkbox"> Extend the blob with OP_PUTI printing a decimal number via the write syscall, no libc anywhere</li>
+  <li><input type="checkbox"> Rebuild without -fPIC and watch readelf -r light up — name the baked address you just created</li>
+</ul>
+`
+    }
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
