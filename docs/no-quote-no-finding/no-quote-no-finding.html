@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #D64545;
+  --accent2:   #93a6b3;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+/* stamp-red on dark only — a report course, light mode removed in this copy.
+   the toggle button is hidden; any stale localStorage theme value
+   falls through to this identical palette. */
+html[data-theme="light"] {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #D64545;
+  --accent2:   #93a6b3;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  color-scheme: dark;
+}
+
+#theme-toggle { display: none; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'no-quote-no-finding',
+  label: 'NO QUOTE, NO FINDING',
+  title: 'No Quote, No Finding — pentest reports that survive sign-off',
+  theme: {
+    accent:  '#D64545',
+    accent2: '#93a6b3'
+  },
+  modules: [
+    {
+      id: 'why-reports-die',
+      section: 'GROUND TRUTH',
+      title: 'Your shells are worthless on paper',
+      sub: 'The report is the deliverable. Nobody buys the pop, they buy the paper trail.',
+      content: `
+<p>You popped fifteen boxes, dumped the domain, and handed over a zip of screenshots. Six weeks later the client fixed nothing. That is a report failure, and it is your failure — the engagement is not finished until the findings survive the journey from your terminal to their change calendar. The report is the only part of the pentest the client actually keeps.</p>
+<p>Two audiences read it, and they want opposite things. The <strong>board</strong> reads the first page and wants to know: how bad is it, in money and risk. The <strong>engineer</strong> reads the middle and wants to know: which host, which fix, by Friday. A dead report serves neither — it is a wall of raw nmap output on page 2 and a vague "improve security posture" on page 1.</p>
+
+<div class="section-head">The four ways reports die</div>
+<ul>
+  <li><strong>Claims without proof</strong> — "the DC was trivially compromised" with zero quoted evidence. If the report does not show it, the client does not believe it, and they should not.</li>
+  <li><strong>Severity by vibes</strong> — one finding is Critical because you were excited, a nearly identical one is Medium because it was Tuesday. Consistency is what makes severity mean anything.</li>
+  <li><strong>Remediation nobody can action</strong> — "implement zero trust" is not a fix, it is a shrug with a font.</li>
+  <li><strong>Summary written first</strong> — the executive summary drafted from the outline invents findings the body never proves. It is a derivative artifact; it goes last.</li>
+</ul>
+
+<div class="callout">
+  <div class="c-label">THE ONE RULE</div>
+  <strong>No quote, no finding.</strong> A claim that cannot point at a line of captured evidence does not exist in the report. Everything in this course is this rule wearing different hats.
+</div>
+
+<p>This course is authorized-engagement material end to end: every target, host and credential you will see is synthetic lab evidence built for the exercises. The discipline transfers to real engagements unchanged; the only thing you must never do is point it at anything you do not have written permission to touch.</p>
+
+<div class="section-head">THE POOL: triage the junior</div>
+<p><strong>Given:</strong> a junior tester's raw notes, five lines each more confident than the last. <strong>Ship:</strong> for each line, one of two verdicts — what is missing before this becomes a finding, or "dead" with the reason. <strong>The point:</strong> almost every bad report starts as a confident note that nobody pressured into becoming evidence.</p>
+<ol>
+  <li>"DC was trivially compromised"</li>
+  <li>"Client's patching is not great"</li>
+  <li>"Found some phishable users"</li>
+  <li>"Cloud was basically misconfigured"</li>
+  <li>"Would be game over in a real attack"</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    The point, spelled out
+  </div>
+  <div class="expand-body">
+    <p>Verdict for every line: dead as written. Each one names no host, no command, no output, no date. "Trivially" and "basically" are vibes with a pulse. The salvage move is the same for all five: which command produced this belief, and can you quote its output? If the command never ran, the finding never existed.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'evidence-or-it-didnt-happen',
+      section: 'GROUND TRUTH',
+      title: 'Evidence or it did not happen',
+      sub: 'Quotes, timestamps and tool output — the raw material every finding is built from.',
+      content: `
+<p>During the engagement you are swimming in output: nmap runs, scrollback, screenshot folders. Most of it is noise. Evidence is the subset you can quote in the report, and it has three properties: it names the <strong>command and tool</strong> that produced it, it carries a <strong>timestamp</strong>, and it can be <strong>copied verbatim</strong> into a finding. A screenshot of your terminal with a washed-out font is not evidence; a text capture is.</p>
+<p>Keep a <code>LOOT/</code> folder per engagement, one file per tool, and save the command with the output. When report day comes you quote from the folder — never from memory. Memory writes fiction; the folder writes findings.</p>
+
+<div class="section-head">The lab evidence folder</div>
+<p>This is the synthetic engagement folder the exercises run on — a small authorized lab: two hosts, an ROE document, standard tooling. Read it once carefully; you will live in it for the rest of the course.</p>
+<pre>
+--- LOOT/lab-evidence/nmap-sweep.txt ------------------------
+# nmap -sV --open -p 22,80,445,3389 10.50.0.0/24    2026-12-08 14:02
+# scope per ROE section 2: 10.50.0.0/24 only
+10.50.0.14   22/tcp    open  ssh             OpenSSH 8.4p1 Debian 5+deb11u3
+10.50.0.14   80/tcp    open  http            nginx 1.18.0
+10.50.0.23   445/tcp   open  netbios-ssn     Samba smbd (smbv2 signed:false)
+10.50.0.23   3389/tcp  open  ms-wbt-server
+
+--- LOOT/lab-evidence/ssh-scrollback.txt --------------------
+[2026-12-08 14:31] $ hydra -l root -P rockyou.txt ssh://10.50.0.14
+[2026-12-08 14:39] [22][ssh] host: 10.50.0.14  login: root  password: dragon
+[2026-12-08 14:41] $ ssh root@10.50.0.14
+root@lab-dc01:~# id
+uid=0(root) gid=0(root) groups=0(root)
+root@lab-dc01:~# cat /etc/passwd | wc -l
+37
+
+--- LOOT/lab-evidence/smb-null-session.txt ------------------
+[2026-12-08 15:04] $ enum4linux -a 10.50.0.23 | grep -A3 "session"
+session request to 10.50.0.23 succeeded (NULL session)
+[+] Obtained 12 share names via null session
+</pre>
+
+<div class="callout warn">
+  <div class="c-label">NOT EVIDENCE</div>
+  "The SSH password was weak" — that is a conclusion. The evidence is the hydra line above it: login root, password dragon, timestamp 14:39. Reports quote the second kind of thing and then state the conclusion. Evidence first, claim second, always.
+</div>
+
+<p>Two habits separate organized testers from scrollback hoarders. First, <strong>save the invocation with the output</strong> — a finding that cannot name its tool is not reproducible. Second, <strong>redact as you capture</strong> where you can, and plan to replace secret values with a redaction marker when the report is assembled — module 10 makes that mechanical.</p>
+
+<div class="section-head">THE POOL: the six claims</div>
+<p><strong>Given:</strong> a junior's claim list about the lab engagement above. <strong>Ship:</strong> for each claim, the exact evidence line that proves it — or the word <strong>dead</strong> and the reason. <strong>The point:</strong> the folder already contains everything provable; if a claim has no quote, the fix is more testing, not better adjectives.</p>
+<ol>
+  <li>"The SSH server on 10.50.0.14 is outdated"</li>
+  <li>"Root's password is weak"</li>
+  <li>"We got root on the DC"</li>
+  <li>"The nginx server leaks its source code"</li>
+  <li>"SMB signing is not enforced on 10.50.0.23"</li>
+  <li>"The DC has 37 accounts"</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Verdicts
+  </div>
+  <div class="expand-body">
+    <ol>
+      <li><strong>Dead-ish:</strong> the quote gives the version (OpenSSH 8.4p1), but "outdated" is a claim about the version landscape — you need the version-to-support comparison before the word outdated is allowed.</li>
+      <li><strong>Alive:</strong> hydra line, 14:39, login root password dragon.</li>
+      <li><strong>Alive:</strong> id output uid=0 on host lab-dc01.</li>
+      <li><strong>Dead:</strong> nothing in the folder touches nginx content. More testing or no finding.</li>
+      <li><strong>Alive:</strong> nmap line, smbv2 signed:false.</li>
+      <li><strong>Alive with care:</strong> the wc -l quote says 37 — but that counts local passwd lines; the report must say "37 local accounts", not "37 users". Quote precisely, claim precisely.</li>
+    </ol>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'finding-anatomy',
+      section: 'GROUND TRUTH',
+      title: 'One finding, one ticket',
+      sub: 'The anatomy of a report finding — from evidence quotes to a structured object an engineer can action.',
+      content: `
+<p>A finding is a structured object, not a paragraph. It carries a fixed set of fields, and every field answers one question the reader was going to ask anyway. Build all your findings first; the rest of the report is derived from them — that build order is module 8.</p>
+
+<div class="section-head">The metadata table</div>
+<table>
+  <thead><tr><th>Field</th><th>Answers</th></tr></thead>
+  <tbody>
+    <tr><td>Vulnerability</td><td>the title — specific enough to sort by, generic enough to cover its hosts</td></tr>
+    <tr><td>Description</td><td>the weakness class in general, then what it means on these hosts</td></tr>
+    <tr><td>CVE / CWE / ATT&amp;CK ID</td><td>the labels — module 7 teaches which apply and how not to invent them</td></tr>
+    <tr><td>GRC Control Mapping</td><td>the framework clause the fix lives under</td></tr>
+    <tr><td>Rating</td><td>Critical / High / Medium / Low / Informational — module 4</td></tr>
+    <tr><td>CVSS Rating</td><td>the vector <em>and</em> the score — module 5 makes the score derivable</td></tr>
+    <tr><td>Affected Host</td><td>every host this is true on — one true line each</td></tr>
+    <tr><td>Ticket Link</td><td>left empty; the fix process fills it</td></tr>
+  </tbody>
+</table>
+<p>Below the table: <strong>How to replicate</strong> (module 9) and <strong>Remediation</strong> (also module 9). One finding = one ticket = one owner. If your finding needs two fixing teams, it is two findings wearing a trench coat.</p>
+
+<div class="section-head">The worked finding</div>
+<p>This is the course's running example, assembled from the module 2 evidence folder:</p>
+<pre>
+| Vulnerability       | Weak SSH root credentials                      |
+| Description         | The SSH service on the affected host accepts
+                        authentication with a guessable password. An
+                        attacker needs only a username and a correct
+                        guess for full access — no software flaw is
+                        being exploited, just a policy failure.       |
+| CVE/CWE/ATT&amp;CK ID   | T1110.001 — Password Guessing                  |
+| GRC Control Mapping | NIST SP 800-53 r5: AC-2, IA-5                  |
+| Rating              | Critical                                       |
+| CVSS Rating         | AV:N / AC:L / PR:N / UI:N / S:U / C:H / I:H / A:H -> 9.8 |
+| Affected Host       | 10.50.0.14 (lab-dc01)                          |
+| Ticket Link         | N/A                                            |
+</pre>
+<p>Every sentence in that description is backed by a quote from the evidence folder — the hydra hit line and the <code>id</code> output. Nothing says "trivially". The vector is not decoration either: module 5 recomputes that 9.8 by hand, and you will be able to too.</p>
+
+<div class="callout tip">
+  <div class="c-label">TITLE DISCIPLINE</div>
+  Titles do two jobs at once: they must group (every instance of the same weakness gets the same title across hosts) and they must be scannable in a table. "Weak SSH root credentials" groups; "pwn3d!!! ssh" does not.
+</div>
+
+<div class="section-head">THE POOL: assemble it yourself</div>
+<p><strong>Given:</strong> the module 2 evidence folder and the empty metadata table. <strong>Ship:</strong> a complete finding for the SMB null-session evidence — every field filled, every sentence traceable to a quoted line. <strong>The point:</strong> once you have done it slowly by hand, you will recognize that the whole thing is mechanical — which is exactly why the second half of this course makes it mechanical.</p>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sanity check
+  </div>
+  <div class="expand-body">
+    <p>Your table should name 10.50.0.23, quote the enum4linux success line as the evidence, and say "null session" in the title — not "SMB issues". Rating band comes next module; if you wrote Critical, defend it with a scenario, not with excitement. The description needs both halves: the class (anonymous session enumeration) and the local consequence (12 share names disclosed).</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'severity-bands',
+      section: 'SEVERITY & MATH',
+      title: 'One bar for the whole report',
+      sub: 'Severity bands are policy, not poetry — pick the scale, then apply it identically to every finding.',
+      content: `
+<p>Severity is the most argued-over five words in a report, and it is usually argued badly because nobody declared the scale. Your bands must mean the same thing on page 1 and page 40, for the client's worst day and for your laziest hour of writing.</p>
+<p>The industry-default scale comes straight from the FIRST CVSS v3.1 specification (Table 14, the qualitative severity rating scale — it is optional per the spec, which is exactly why declaring it in your methodology matters):</p>
+<table>
+  <thead><tr><th>Band</th><th>CVSS score</th><th>Plain meaning</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag red">CRITICAL</span></td><td>9.0 – 10.0</td><td>compromise or material damage with trivial effort</td></tr>
+    <tr><td><span class="tag red">HIGH</span></td><td>7.0 – 8.9</td><td>serious impact, needs some conditions met</td></tr>
+    <tr><td><span class="tag amber">MEDIUM</span></td><td>4.0 – 6.9</td><td>real but limited impact, or constrained exploitation</td></tr>
+    <tr><td><span class="tag blue">LOW</span></td><td>0.1 – 3.9</td><td>minor, noisy, or requires everything to go right</td></tr>
+    <tr><td><span class="tag blue">INFORMATIONAL</span></td><td>—</td><td>worth knowing, not worth a ticket</td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">The consistency rule</div>
+<p>Severity appears in four places per report: the finding page, the findings table, the executive summary's outcome list, and the risk chart. The band must be identical in all four — not "roughly", identically. The mechanical way to guarantee it: pick the band <em>once</em> per finding, store it in one place, and derive the other three mentions from that value. (That derivation is exactly what the repo's report pipeline tooling does — same philosophy.)</p>
+
+<div class="callout warn">
+  <div class="c-label">NO SPECIAL 7.9s</div>
+  The most common consistency failure: the tester wants one finding to land as Critical, so it gets scored generously while its structural twins get scored honestly. Reviewers and clients find twins fast, and one inflated finding quietly devalues every honest number next to it.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">CONTEXT, DECLARED</div>
+  Context adjustments are allowed — a Critical-vector finding on a segmented lab host may reasonably land High in <em>your</em> report. Allowed, if you declare the rule in the methodology ("severity = CVSS band, adjusted for declared scope context") and apply it symmetrically. Undeclared adjustments are how 7.9s are born.
+</div>
+
+<div class="section-head">THE POOL: band them</div>
+<p><strong>Given:</strong> eight findings from a synthetic engagement. <strong>Ship:</strong> a band for each, one sentence of defense. <strong>Then:</strong> two of the eight are the same weakness class on similar hosts with different bands — find the pair and fix it. <strong>The point:</strong> banding is easy when you ask "what is the impact if this works"; it is impossible when you ask "how excited was I".</p>
+<ol>
+  <li>Weak SSH root credentials, internet-facing, rockyou hit (the 9.8 vector)</li>
+  <li>Same weak SSH credentials, but on an internal-only host</li>
+  <li>SMB null session exposing 12 share names</li>
+  <li>SMB null session on the backup server exposing 40 share names including finance</li>
+  <li>nginx version banner disclosure</li>
+  <li>Reflected XSS on an internal feedback form</li>
+  <li>Same reflected XSS class, but on the internet-facing login portal</li>
+  <li>Missing security header (CSP) on the login portal</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    The seeded pair
+  </div>
+  <div class="expand-body">
+    <p>The pair is 3 vs 4: same class, same protocol, different blast radius. Whatever band you gave 3, an honest version of 4 must be at least as high — and 3 must not silently inherit 4's band. The usual tell is banding finding 4 Critical because "finance" while leaving 3 at Low because it was found first. Pick the bar once, apply it twice.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'cvss-the-eight-dials',
+      section: 'SEVERITY & MATH',
+      title: 'CVSS is arithmetic, not astrology',
+      sub: 'The eight base metrics, their weights, and the equations — score computed by hand from the vector.',
+      content: `
+<p>CVSS v3.1 is a published formula, owned by FIRST, and every number it produces can be derived with paper and a four-function calculator. That is the whole pitch: the score is not a mood, it is arithmetic — which means it can be checked, disputed and recomputed by anyone holding the vector. This course teaches v3.1 because that is what the report ecosystem around you emits and verifies; v4.0 exists and changes the machinery, but the habit you are building — recompute, never trust — transfers intact.</p>
+
+<div class="section-head">The eight dials</div>
+<p>The vector is a contract: eight metrics, each with allowed values and a weight constant from the spec's Table 16. Exploitability side: <strong>AV</strong> (how remote? N .85 / A .62 / L .55 / P .20), <strong>AC</strong> (conditions beyond attacker control? L .77 / H .44), <strong>PR</strong> (privileges needed first? N .85 / L .62 / H .27), <strong>UI</strong> (does a victim have to click? N .85 / R .62). Impact side: <strong>S</strong> (does it cross a security boundary? U / C) and <strong>C / I / A</strong> (confidentiality, integrity, availability lost? H .56 / L .22 / N 0).</p>
+
+<div class="section-head">The equations, hand-sized</div>
+<pre>
+ISS           = 1 - [(1-C) x (1-I) x (1-A)]          impact sub-score, 0..1
+Impact        = 6.42 x ISS                            (scope unchanged)
+Exploitability = 8.22 x AV x AC x PR x UI
+BaseScore     = Roundup( min[ Impact + Exploitability, 10 ] )   if Impact > 0
+              = 0                                     if Impact <= 0
+</pre>
+<p>The only new thing is <strong>Roundup</strong> — smallest number with one decimal that is equal to or higher than the input. The spec's examples: Roundup(4.02) = 4.1, Roundup(4.00) = 4.0. Module 6 breaks the rounding trap properly.</p>
+
+<div class="section-head">The verified walkthrough</div>
+<p>The weak-SSH-creds vector, computed exactly — every number below was produced by running the spec's equations from the specification document, not from memory:</p>
+<pre>
+vector: AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+
+ISS            = 1 - [(1-0.56) x (1-0.56) x (1-0.56)]
+               = 1 - 0.085184                    = 0.914816
+Impact         = 6.42 x 0.914816                 = 5.873119
+Exploitability = 8.22 x 0.85 x 0.77 x 0.85 x 0.85 = 3.887043
+sum            = 9.760162
+BaseScore      = Roundup(9.760162)               = 9.8   -> CRITICAL
+</pre>
+<p>That 9.8 is not an opinion, so it cannot be negotiated like one. When a client pushes back on severity (module 12), the vector and the recompute are the conversation.</p>
+
+<div class="callout info">
+  <div class="c-label">SPEC, CITED</div>
+  Metric definitions, weights, equations and the rating scale are from the CVSS v3.1 Specification Document (FIRST): <a href="https://www.first.org/cvss/v3.1/specification-document">first.org/cvss/v3.1/specification-document</a>. When your memory disagrees with the spec, the spec wins.
+</div>
+
+<div class="section-head">THE POOL: score it on paper</div>
+<p><strong>Given:</strong> two vectors and the weight table above. <strong>Ship:</strong> the full hand-computation path — ISS, Impact, Exploitability, sum, Roundup — no calculator beyond the four operations. <strong>The point:</strong> after two by hand you will never again accept a score whose vector you have not read, because you now know scores are cheap to produce and cheap to fake.</p>
+<ol>
+  <li>AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L &nbsp;(expect a Medium — compute the exact score)</li>
+  <li>AV:L/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:N &nbsp;(expect a Low — compute the exact score)</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Check your arithmetic
+  </div>
+  <div class="expand-body">
+    <p>Vector 1: ISS = 1 - 0.78^3 = 0.525448; Impact = 3.373376; Exploitability = 8.22 x 0.85 x 0.77 x 0.62 x 0.85 = 2.835255; sum 6.208631; Roundup = <strong>6.3</strong> (Medium ✓). Vector 2: ISS = 0.22; Impact = 1.412400; Exploitability = 8.22 x 0.55 x 0.44 x 0.27 x 0.62 = 0.332999; sum 1.745399; Roundup = <strong>1.8</strong> (Low ✓). Both verified by script against the spec equations.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'cvss-scope-and-the-rounding-trap',
+      section: 'SEVERITY & MATH',
+      title: 'Scope changes everything — including the weights',
+      sub: 'The scope-changed branch, the PR weight flip, the rounding rule, and why the vector beats the vibes.',
+      content: `
+<p>Scope is the metric people skip and regret. <strong>S:U</strong> means the damage stays inside the security authority of the vulnerable thing. <strong>S:C</strong> means exploitation crosses a boundary — the classic case is a sandbox escape or a system that hands its privileges to something else entirely. The spec formalizes it with a security-authority definition; in field terms: if the vulnerable component's compromise hurts something that component does not own, scope is Changed.</p>
+
+<div class="section-head">What S:C does to the math</div>
+<pre>
+Impact   (S:C) = 7.52 x (ISS - 0.029) - 3.25 x (ISS - 0.02)^15
+BaseScore (S:C) = Roundup( min[ 1.08 x (Impact + Exploitability), 10 ] )
+</pre>
+<p>Two surprises hide in there. First, the 1.08 multiplier — changed-scope impact counts extra. Second, and sneakier: <strong>PR's weight constants flip when scope is Changed</strong> — Low becomes 0.68 (from 0.62) and High becomes 0.50 (from 0.27). The same vulnerability scored with one admin privilege required jumps several tenths the moment scope changes. Forget the flip and your stated score quietly disagrees with the spec — the exact failure class the repo's report tooling flags automatically.</p>
+
+<div class="section-head">The rounding trap</div>
+<p>Roundup is not "round", it is <em>ceiling at one decimal</em>: Roundup(4.02) = 4.1, Roundup(4.00) = 4.0, Roundup(7.55) = 7.6. Naive floating-point rounding gets all three families of case wrong — and the spec's Appendix A documents why: 0.1 + 0.2 arrives as 0.30000000000000004 in most languages, which a sloppy Roundup sends to 0.4. The official workaround is integer arithmetic (multiply by 100000, round to nearest integer, work in integers). Verified locally against the spec pseudocode: all six boundary cases above land exactly where the spec says.</p>
+
+<div class="callout warn">
+  <div class="c-label">THE VECTOR IS THE CONTRACT</div>
+  A stated score that disagrees with its own vector is the most common defect in AI-assisted and hand-written reports alike. Rule for life: the vector wins. If the vibes say 6.5 and the recompute says 9.8, the report ships 9.8 — or the vector changes, explicitly, for a stated reason. Never the score alone.
+</div>
+
+<div class="callout info">
+  <div class="c-label">MACHINES DO THIS ALREADY</div>
+  The repo's report pipeline enforces exactly this: the dossier template recomputes every CVSS v3.1 vector it is handed and stamps an amber draft chip on any score that does not match its vector. Human policy: be your own dossier. The <code>report-writer</code> skill plus <code>vibe/dossier</code> (both in this repo) are the pipeline this course trains you to feed.
+</div>
+
+<div class="section-head">THE POOL: find the lie</div>
+<p><strong>Given:</strong> four vectors with their stated scores. <strong>Ship:</strong> for each — recompute by hand, then verdict: score honest, or name the specific failure (forgotten 1.08, missed PR flip, vibes inflation, band panic). <strong>The point:</strong> every lie below was produced by a real, common scoring mistake. Once you have caught all four, you have caught your own future mistakes.</p>
+<ol>
+  <li>AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H — stated 9.8</li>
+  <li>AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H — stated 8.1</li>
+  <li>AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H — stated 10.0</li>
+  <li>AV:L/AC:H/PR:H/UI:R/S:U/C:L/I:N/A:N — stated 2.5</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Verdicts, recomputed
+  </div>
+  <div class="expand-body">
+    <ol>
+      <li>Actual <strong>10.0</strong>: ISS 0.914816, Impact (S:C) 6.047730, Exploitability 3.887043, x1.08 = 10.727, capped, Roundup 10.0. The stated 9.8 forgot the changed-scope branch entirely.</li>
+      <li>Actual <strong>9.9</strong>: Exploitability 3.109634 — the PR:L weight flipped to 0.68 under S:C. Sum 9.156730, x1.08 = 9.889, Roundup 9.9. The 8.1 missed the weight flip.</li>
+      <li>Actual <strong>9.8</strong> (module 5 walkthrough). Nothing changed; 10.0 was vibes inflation.</li>
+      <li>Actual <strong>1.8</strong> (module 5 walkthrough). 2.5 was band panic — somebody did not want a Low.</li>
+    </ol>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'ids-and-controls',
+      section: 'SEVERITY & MATH',
+      title: 'Labels without hallucinations',
+      sub: 'CVE, CWE, ATT&amp;CK and GRC mappings — when each applies, and the verify-or-flag culture.',
+      content: `
+<p>The IDs row is where credibility leaks. One invented control number and the client's GRC team stops trusting the whole table — including the findings that were rock solid. The culture is simple: <strong>verify or flag, never approximate</strong>.</p>
+
+<div class="section-head">Which label for which thing</div>
+<ul>
+  <li><strong>CVE</strong> — a specific vulnerability instance in a specific product version. Your engagement finding gets a CVE only when you are literally seeing that named instance. The misconfiguration you found on Tuesday has no CVE and deserves none.</li>
+  <li><strong>CWE</strong> — the weakness <em>class</em>. MITRE keeps the list, updated three to four times a year; a "weakness" is the underlying condition, the vulnerability is its exploitable instance in a product. Most pentest findings map to a CWE class even when no CVE exists.</li>
+  <li><strong>ATT&amp;CK</strong> — the technique you used, from MITRE's adversary-tactics knowledge base. The weak-SSH finding is T1110.001, Password Guessing, under Brute Force — verified against the live ATT&amp;CK catalog (v20.1 at research time, December 2026).</li>
+</ul>
+
+<div class="section-head">The verify-or-flag discipline</div>
+<p>Lookup rules that keep the row honest: cite the CWE entry page for the exact ID and full name before it goes in the report (the list is versioned — saying "CWE-79" without having opened the entry is how the XSS-class finding ends up labeled with a lookalike). For ATT&amp;CK, verify the technique exists and reads the way you use it — sub-technique numbering is not optional decoration; T1110.001 and T1110.002 are different findings. For GRC mappings, name the framework <em>revision</em> and verify the clause exists in that revision. If you cannot verify: write the flag — <code>[VERIFY]</code> — and let it be seen. An honest flag gets caught and fixed; a confident wrong clause number gets shipped to the audit.</p>
+<table>
+  <thead><tr><th>You wrote</th><th>Client hears</th></tr></thead>
+  <tbody>
+    <tr><td>[VERIFY] next to a clause</td><td>"they flag uncertainty — the rest is trustworthy"</td></tr>
+    <tr><td>a plausible wrong ISO clause</td><td>"they invent control numbers — trust nothing"</td></tr>
+  </tbody>
+</table>
+
+<div class="callout tip">
+  <div class="c-label">VERIFIED EXAMPLE</div>
+  The running finding's GRC row: <strong>NIST SP 800-53 r5 — AC-2 (Account Management), IA-5 (Authenticator Management)</strong>, both verified against the published control set. The ISO 27001:2022 Annex A equivalent belongs there too — and its clause number is exactly the kind of thing you fetch and confirm in the 2022 revision before citing, because the Annex A numbering was restructured in that revision.
+</div>
+
+<div class="section-head">THE POOL: label or burn</div>
+<p><strong>Given:</strong> five ID rows drafted by a sleep-deprived tester. <strong>Ship:</strong> verdict per row — verified-usable as written, fixable with a lookup (say which), or dead. <strong>The point:</strong> the trap rows below are drawn from real report reviews; the pattern to internalize is "specific product CVE for what is actually a misconfiguration".</p>
+<ol>
+  <li>Null-session SMB finding — labeled with a CVE for a Samba implementation bug</li>
+  <li>XSS finding — labeled CWE-79</li>
+  <li>Weak SSH password finding — labeled T1110.001</li>
+  <li>Weak SSH password finding — labeled an ISO 27001:2022 clause nobody can name a source for</li>
+  <li>Missing CSP header — labeled CWE-79</li>
+</ol>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Verdicts
+  </div>
+  <div class="expand-body">
+    <ol>
+      <li><strong>Dead:</strong> null-session is a configuration state, not that Samba bug. Drop the CVE; the technique label (T1046-adjacent enumeration or the CWE class for over-permissive config) comes from a lookup, not from vibes.</li>
+      <li><strong>Usable — after the lookup:</strong> the class is right, but the rule stands: open the entry, confirm the full name, cite it.</li>
+      <li><strong>Verified-usable:</strong> technique confirmed against the ATT&amp;CK catalog this build.</li>
+      <li><strong>Fixable:</strong> the mapping direction is right, the clause needs verification in the 2022 revision — ship it as [VERIFY] or with a fetched clause name.</li>
+      <li><strong>Dead:</strong> wrong class. A missing header is a hardening/config observation — Informational in most scales, and no injection CWE fits. Forcing it into a scary label is severity cosplay.</li>
+    </ol>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'build-order',
+      section: 'BUILD THE REPORT',
+      title: 'Section 3 first, summary last',
+      sub: 'The report is built findings-up: 3 then 2 then 1, appendixes alongside — never the summary first.',
+      content: `
+<p>A report has four sections and a strict build order: <strong>Section 3 (technical findings) → Section 2 (scope and method) → Section 1 (executive summary) → appendixes</strong>. Not a suggestion — a dependency graph. Section 2's findings table is computed from Section 3's findings; Section 1's every claim is computed from Sections 3 and 2. Reverse the order and you are writing fiction in the voice of the person the board trusts most.</p>
+
+<div class="section-head">Why the summary is a derivative artifact</div>
+<p>Write the executive summary from the finished findings and it costs an hour and lies never. Write it from the outline and it invents: counts that do not match the table, severities that drifted during writing, a compromise scenario chaining findings that got merged. The summary is read by the most people and fact-checked by the least — which is precisely why it is built from the most-checked source material, last.</p>
+<p>The same discipline scales down: approved work is a checkpoint. Once Section 3 is reviewed and locked, you do not silently re-edit findings while writing Section 1 — if a finding must change, it changes in Section 3 first, and the derived sections are re-derived. (This is also why the checklist at the end of a course is written after the course, and why the summary at the end of a report is written after the report — derivative artifacts take their truth from the thing they summarize.)</p>
+
+<div class="callout">
+  <div class="c-label">THE SEQUENCE</div>
+  Write and review findings → freeze them → derive the findings table and Section 2 → write Section 1 from the frozen state → appendixes → QA pass (module 12). If anything upstream moves, everything downstream re-derives.
+</div>
+
+<p>Two payoffs worth naming. First, <strong>sections stop disagreeing</strong> — the "table says seven findings, summary says six" class of defect cannot survive derivation. Second, <strong>writing order matches review order</strong> — the client's technical people review Section 3 while you draft Section 1, and nobody reviews a summary of findings that are still moving.</p>
+
+<div class="section-head">THE POOL: the outline lie detector</div>
+<p><strong>Given:</strong> an engagement outline ("nmap sweep, weak SSH, SMB null session, XSS, ~2 days lab") and the finished findings from modules 2-5 (six findings: weak SSH, SMB null session, XSS internal, XSS login portal, CSP header, banner disclosure). <strong>Ship:</strong> write a five-sentence executive summary from the <em>outline only</em>. Then write it again from the finished findings. Diff them. Count every claim the outline version got wrong. <strong>The point:</strong> you will count at least three lies, all plausible-sounding, all dead against the evidence — and you wrote both summaries. That is the whole argument for build order, experienced rather than asserted.</p>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    What the outline version lies about
+  </div>
+  <div class="expand-body">
+    <p>The finding count (outline's "a handful" collapses six findings into two topics), the severity shape (the outline cannot know one finding is a 9.8 Critical — so the summary either over-hedges or over-sells), and the compromise scenario (outlines invite chain-fiction: "attacker pivots from the web app to the domain" — nothing in the findings supports that chain). All three lies survive copy-editing. None survive derivation.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'replicate-and-remediate',
+      section: 'BUILD THE REPORT',
+      title: 'Steps a junior can follow, fixes a team will do',
+      sub: 'How-to-replicate with zero gaps, and remediation in tiers with honest omission rules.',
+      content: `
+<p>Two prose blocks live under every finding, and both are written for somebody who is not you. <strong>How to replicate</strong> is read by the client's engineers deciding whether you were right. <strong>Remediation</strong> is read by the team deciding what to do about it.</p>
+
+<div class="section-head">How to replicate — no gaps allowed</div>
+<p>The rules: numbered steps, tools named explicitly, every command and its output captured, and no unexplained jumps between access levels. The test is brutal and simple: a junior IT reader can follow it start to finish without texting you. If step 6 says "now pivot to the DC" without naming the command, the report has a gap, and gaps read as either padding or hiding.</p>
+<pre>
+1. From the lab workstation, run: hydra -l root -P rockyou.txt ssh://10.50.0.14
+   -> [22][ssh] host: 10.50.0.14  login: root  password: dragon
+2. Log in with the recovered credentials: ssh root@10.50.0.14
+3. Confirm the access level: id -> uid=0(root) gid=0(root) groups=0(root)
+   Full administrative control of lab-dc01 is confirmed at this point.
+</pre>
+<p>Three steps, no gaps, every claim's evidence embedded. Note what is absent: no payloads, no wordlist dumps, no entertainment. The replicate section is a receipt, not a demo reel.</p>
+
+<div class="section-head">Remediation in tiers</div>
+<table>
+  <thead><tr><th>Tier</th><th>Owner</th><th>Answers</th></tr></thead>
+  <tbody>
+    <tr><td>1 — Immediate</td><td>ticket assignment group</td><td>what makes this specific finding stop being true</td></tr>
+    <tr><td>2 — Short term</td><td>SOC / detection</td><td>what would catch this class of attack next time</td></tr>
+    <tr><td>3 — Long term</td><td>management</td><td>what removes the root cause class-wide</td></tr>
+  </tbody>
+</table>
+<p>The weak-SSH finding, remediated properly: <strong>1.</strong> rotate root credentials on lab-dc01 to policy strength (ticket group). <strong>2.</strong> alert on successful SSH authentication with credentials from breached lists; treat the recovered credential as compromised (SOC). <strong>3.</strong> enforce the password policy and disable direct root SSH where the platform allows (management).</p>
+
+<div class="callout warn">
+  <div class="c-label">EMPTY TIER RULE</div>
+  Never ship a tier with no meaningful action inside it. If a vulnerability can only be fixed at the root cause, Tier 1 does not exist. If there is no detection surface, Tier 2 does not exist. Omission is honest; "monitor and consider" is filler the engineers will smell through the PDF.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">WILL THEY DO IT</div>
+  The field test for remediation: could the assigned team start tomorrow, with the budget and permissions they actually have? "Enforce phishing-resistant MFA on the admin plane" is doable. "Adopt a zero-trust architecture" is a wish wearing a suit.
+</div>
+
+<div class="section-head">THE POOL: gap hunt</div>
+<p><strong>Given:</strong> a replicate block and a remediation block, both wrong in the way juniors write them — steps skip from nmap to "gain root", remediation says "harden the SSH service and monitor for suspicious activity". <strong>Ship:</strong> rewrite both for the SMB null-session finding from module 3 — numbered steps quoting the enum4linux evidence, and tiered remediation with any empty tier omitted. <strong>The point:</strong> the null-session finding is where juniors most often write "and then we enumerated shares" — but the tool, the command and the count are already sitting in the evidence folder, begging to be steps.</p>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    The skeleton to aim for
+  </div>
+  <div class="expand-body">
+    <p>Steps: (1) run enum4linux -a 10.50.0.23, quote the NULL-session success line; (2) show the 12 share names captured, name what they expose. Remediation: Tier 1 — disable null sessions / restrict anonymous access on the Samba host (ticket group). Tier 2 — alert on anonymous session requests in the SIEM (SOC). Tier 3 — close with a policy review of anonymous-access settings fleet-wide (management), only if the estate actually has a fleet; a one-off misconfig with no systemic cause legitimately drops this tier.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'scope-and-the-table',
+      section: 'BUILD THE REPORT',
+      title: 'The table that cannot lie',
+      sub: 'Section 2 — scope, accounts, methodology, redaction — and the findings table derived from Section 3.',
+      content: `
+<p>Section 2 exists so the person who booked the audit can see, in one page, what was tested, how, and what it turned up. Three fixed ingredients plus one derived table.</p>
+
+<div class="section-head">Scope, accounts, methodology</div>
+<p><strong>Allowed scope</strong> is two lists: what was in, what was explicitly out. The out-list is not decoration — it is the thing that proves every 404-checked host was a decision, not an oversight. List the accounts the testing team was provided, with their privilege levels. <strong>Methodology</strong> is one honest paragraph: start date, engagement type, and the phase sequence actually followed — discovery, scanning, fingerprinting, exploitation, reporting. No methodology theater; the client wants to know what you did, not that you own a copy of a framework PDF.</p>
+
+<div class="section-head">Redaction: values die, context lives</div>
+<p>Real passwords, tokens and keys are replaced with a redaction marker — <code>[REDACTED_SECRET]</code> — everywhere they appear. Usernames, hostnames and endpoint paths <strong>stay</strong>: they are operational context, and a report that redacts hostnames cannot be actioned. The line is simple: anything that authenticates gets masked, anything that locates gets kept.</p>
+<pre>
+The testing team was provided with the following accounts:
+- pentest:[REDACTED_SECRET]          (user level, workstation join)
+- svc_backup:[REDACTED_SECRET]       (service account, backup shares)
+</pre>
+
+<div class="section-head">The findings table</div>
+<p>The table — vulnerability, host, severity, page — is <strong>derived</strong> from the finished Section 3, never retyped. Retyping is how the table says six findings while the body has seven, how one severity drifts between table and finding page, how page numbers rot when a finding moves. Derive the rows from the finding objects: count, order by severity, band, and let the page number be a reference, not a hope.</p>
+<table>
+  <thead><tr><th>Vulnerability</th><th>Host</th><th>Severity</th><th>Page</th></tr></thead>
+  <tbody>
+    <tr><td>Weak SSH root credentials</td><td>10.50.0.14</td><td><span class="tag red">CRITICAL</span></td><td>7</td></tr>
+    <tr><td>SMB null session share disclosure</td><td>10.50.0.23</td><td><span class="tag amber">MEDIUM</span></td><td>9</td></tr>
+    <tr><td>Reflected XSS — login portal</td><td>10.50.0.14</td><td><span class="tag amber">MEDIUM</span></td><td>11</td></tr>
+    <tr><td>Reflected XSS — internal feedback</td><td>10.50.0.14</td><td><span class="tag blue">LOW</span></td><td>13</td></tr>
+    <tr><td>nginx version banner</td><td>10.50.0.14</td><td><span class="tag blue">INFORMATIONAL</span></td><td>15</td></tr>
+    <tr><td>Missing CSP header</td><td>10.50.0.14</td><td><span class="tag blue">INFORMATIONAL</span></td><td>16</td></tr>
+  </tbody>
+</table>
+<p>Six rows, and every cell traceable to exactly one finding object. When the risk chart in Section 1 needs counts (module 11), it counts this table — which counts Section 3. One source of truth, everything else a view.</p>
+
+<div class="section-head">THE POOL: the mismatch hunt</div>
+<p><strong>Given:</strong> a Section 3 with six findings and a Section 2 table like the one above — except two seeded defects. <strong>Ship:</strong> the two defects, named precisely ("row 3 severity disagrees with its finding page" is precise; "table looks off" is not). <strong>The point:</strong> the defects are invisible until you compare cell-by-cell against the findings, which is the entire argument for deriving instead of retyping.</p>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    What was seeded
+  </div>
+  <div class="expand-body">
+    <p>Defect one: the internal-feedback XSS row reads Medium here but its finding page says Low — a band that drifted during retyping. Defect two: the table silently dropped the missing-CSP finding (six findings, five rows) — a count that drifted. Both classes of defect are exactly what derivation prevents, and exactly what the QA pass (module 12) checks cell-by-cell.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'executive-summary',
+      section: 'BUILD THE REPORT',
+      title: 'Section 1 for people who do not know what kerberoasting is',
+      sub: 'The executive summary — written last, in business English, with the jargon tax enforced.',
+      content: `
+<p>The executive summary is the most-read, least-fact-checked page of the report, written for the people who signed the purchase order. It was built <em>last</em>, from the frozen findings (module 8) — this module is about the writing itself.</p>
+
+<div class="section-head">The jargon tax</div>
+<p>Every technical term pays an immediate toll: the term, then its business impact in the same breath. "Credential guessing (someone got the administrator's password by trying common ones)" — paid. "Kerberoasting" standing alone — unpaid, and the reader now distrusts every paid sentence around it. The tax is not dumbing down; it is translation with receipts.</p>
+
+<div class="section-head">The five components</div>
+<ol>
+  <li><strong>Assessment overview</strong> — what was tested, which type of assessment, the attacker profile simulated. No tool names; nmap is not a business concept.</li>
+  <li><strong>Test outcomes</strong> — one flowing paragraph, findings listed most to least severe, one plain-English impact sentence per severity tier. Counts from the findings table, never from memory.</li>
+  <li><strong>Most-likely compromise scenario</strong> — a three-to-six-sentence narrative of how a realistic attacker chains <em>the actual findings</em>. Plausible given the evidence, or it does not ship: the lab chain is the guessed root password to full DC control to everything on it — not "and then the attacker pivots to the cloud", because no finding says cloud.</li>
+  <li><strong>Implications</strong> — what the findings mean for the business: exposure, regulatory angle where real, operational risk. State the overall rating plainly.</li>
+  <li><strong>Overall remediation advice + risk chart</strong> — two to four sentences of systemic direction derived from the findings, and the chart. The chart's bars count the findings table — every finding exactly once. Placeholder counts are a lie with axis labels.</li>
+</ol>
+
+<div class="callout warn">
+  <div class="c-label">THE SCENARIO RULE</div>
+  The compromise scenario is the paragraph clients quote to their board. It is also the easiest place to smuggle in fiction — dramatic chains the findings never proved. Every step of the scenario must trace to a finding, the way every claim in Section 3 traces to evidence.
+</div>
+
+<p>The lab engagement's outcomes paragraph, done right, reads like this: <em>"Testing identified six findings. One Critical: guessable administrator credentials on the domain host, which grant full control of the system. Two Medium findings: anonymous access that exposes file-share names, and a web form vulnerable to script injection on the customer-facing login page. Two Low and one Informational findings round out the list, mainly limited information exposure."</em> Every sentence derivable from the table above — count six, order correct, tiers honest.</p>
+
+<div class="section-head">THE POOL: write it, tax it</div>
+<p><strong>Given:</strong> the frozen findings and table from modules 9-10. <strong>Ship:</strong> all five components, business English, every technical term paying the jargon tax, the scenario chaining only what the findings prove, the chart counting the table. <strong>Grading:</strong> one unpaid jargon term, one unsupported chain step, or one bar value that disagrees with the table — redo. <strong>The point:</strong> this page is derivative by construction now; you are not writing a story, you are rendering the findings in the only language the reader shares with you.</p>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Common first-draft failures
+  </div>
+  <div class="expand-body">
+    <p>The four usuals: "kerberoasting" left naked (unpaid tax), a scenario step hopping through the cloud (unproven chain), "we tested the perimeter" with no dates or type (overview skipped), and a chart with five bars for six findings (the count came from memory). All four are caught by the same question: which finding, exactly, is this sentence derived from?</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'qa-and-signoff',
+      section: 'SHIP IT',
+      title: 'The QA pass is a checklist, not a mood',
+      sub: 'The consistency sweep, the client pushback play, and the sign-off gate.',
+      content: `
+<p>A report feels done days before it is done. The gap between feeling done and being done is exactly the defect list below — and every item on it is mechanically checkable. That is the point: QA is a checklist executed line by line, not a vibe you get after staring at page 1.</p>
+
+<div class="section-head">The sweep</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Finding count identical in Section 2 table, Section 1 outcomes and risk chart</li>
+  <li><input type="checkbox"> Every severity identical across finding page, table, summary and chart</li>
+  <li><input type="checkbox"> Every CVSS vector recomputed by hand (or script) — stated score matches its vector</li>
+  <li><input type="checkbox"> Every claim in every finding traceable to a quoted evidence line</li>
+  <li><input type="checkbox"> Every secret value redacted; usernames, hosts and paths intact</li>
+  <li><input type="checkbox"> No unpaid jargon in Section 1; every technical term followed by business impact</li>
+  <li><input type="checkbox"> Every remediation tier has a real action; empty tiers omitted, not padded</li>
+  <li><input type="checkbox"> No [VERIFY] flag left unverified — each resolved or honestly stated as unresolvable</li>
+  <li><input type="checkbox"> Tool names, versions and terminology consistent across all sections</li>
+</ul>
+<p>Run it top to bottom, every report, before the client ever sees a draft. Each item references a module of this course; if one fails, the fix lives in that module, not in inspiration.</p>
+
+<div class="callout info">
+  <div class="c-label">THE PIPELINE DOES THIS TOO</div>
+  You are learning the muscle the repo's report tooling automates: the <code>report-writer</code> skill gates sections in build order and verifies vectors metric by metric, and the <code>dossier</code> template recomputes every CVSS vector at render time, flagging mismatches. Feed them right — findings with quoted evidence, scores that recompute, tiers that exist — and the machine never has to catch you.
+</div>
+
+<div class="section-head">When the client pushes back</div>
+<p>Severity disputes are normal, healthy, and won with evidence — never with volume. The play: <strong>restate the finding as evidence</strong> (the quote, the timestamp), <strong>recompute the vector live</strong> if the argument is about the score, and <strong>replay the scenario</strong> if the argument is about impact. Then the fork: if the client presents a compensating control you did not score — a segment, a WAF, an SSO gate — that is a legitimate contextual adjustment (module 4's declared rule), and moving the band is honest, documented, and applied symmetrically to any twin findings. If instead the pushback is "that would never happen to us", the band holds; the quote and the recompute hold; and the rebuttal note records the exchange — what was disputed, what evidence was offered, what was decided, who decided it. The note is not armor for you, it is institutional memory for the next engagement.</p>
+<div class="callout warn">
+  <div class="c-label">HOLD VS NEGOTIATE</div>
+  Negotiate when the client contributes <em>new facts</em> (controls, scope, asset value). Hold when the client contributes <em>new feelings</em>. The report's credibility is worth more than one finding's band — but it is never saved by conceding a finding you can prove.
+</div>
+
+<div class="section-head">Sign-off</div>
+<p>The last gate is boring on purpose: QA sweep clean, [VERIFY] flags resolved or declared, rebuttal notes written, version number set, and a named human who has read the whole thing approving it. Sign-off is a person, a date and a version — not a shrug and a send button.</p>
+
+<div class="section-head">THE POOL: the broken draft</div>
+<p><strong>Given:</strong> a deliberately broken one-page draft below — eight distinct defects from this course's defect catalog are seeded in it. <strong>Ship:</strong> run the sweep, list all eight with their checklist line. <strong>Grading:</strong> 8/8 means the checklist works; fewer means re-read the module behind each miss. <strong>The point:</strong> after this exercise, "the report feels done" is a phrase you will never trust again — including about your own.</p>
+<pre>
+EXECUTIVE SUMMARY — ACME Labs (draft v3)
+
+ACME Labs' perimeter was assessed on 2026-12-08. We found 5 findings.
+Kerberoasting was possible. Also weak SSH creds were found, which are
+Critical. The SMB server also had some issues.
+
+Most-Likely Compromise Scenario: An attacker guesses the root password
+(root:[REDACTED_SECRET]) on lab-dc01, then pivots via a stolen cloud
+API token to full AWS takeover.
+
+Remediation: implement zero trust.
+</pre>
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    The eight defects
+  </div>
+  <div class="expand-body">
+    <p>(1) Count wrong: 5 stated, the table has 6. (2) Unpaid jargon: "Kerberoasting" naked — and worse, not a finding at all in this engagement's evidence. (3) Severity spoken in lowercase prose ("which are Critical") with no vector or recompute behind it. (4) Vague finding reference: "some issues" — no band, no count, no quote. (5) Scenario fiction: the cloud-API step is not a finding anywhere. (6) Secret leaked in the scenario instead of the redaction marker. (7) Remediation is a wish, not tiers. (8) No version of record issues: no overall rating, no methodology, no scope — the summary asserts findings that Section 2 (absent) never frames. All eight fail checklist lines you just ticked.</p>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'the-runbook',
+      section: 'SHIP IT',
+      title: 'The runbook — the course in one checklist',
+      sub: 'The whole report build compressed into an exportable list. Written last, from the modules above.',
+      content: `
+<p>This page is the course compressed the way a report compresses its findings: derived from the finished modules, ordered the way you will actually execute it on your next engagement, and exportable (toolbar above) straight into your own master checklist. Tick it on every report until it is reflex.</p>
+
+<div class="section-head">GROUND TRUTH — evidence and findings</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Saved every evidence artifact with its command, output and timestamp in the LOOT folder</li>
+  <li><input type="checkbox"> Killed every claim in the draft that has no quoted evidence line behind it</li>
+  <li><input type="checkbox"> Assembled each finding with the full metadata table — title, description, IDs, GRC, rating, CVSS, hosts</li>
+  <li><input type="checkbox"> Split any finding that needs two fixing teams into two findings</li>
+</ul>
+
+<div class="section-head">SEVERITY &amp; MATH — bands and vectors</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Declared the severity scale (FIRST bands) in the methodology before banding anything</li>
+  <li><input type="checkbox"> Banded every finding against the same bar; confirmed no structural twins disagree</li>
+  <li><input type="checkbox"> Recomputed every CVSS v3.1 vector by hand or script — stated score matches its vector</li>
+  <li><input type="checkbox"> Applied the scope-changed branch correctly, including the PR weight flip (0.62/0.68, 0.27/0.50)</li>
+  <li><input type="checkbox"> Verified every CWE and ATT&amp;CK ID against the live catalogs; wrote [VERIFY] where unverified</li>
+  <li><input type="checkbox"> Named the framework revision for every GRC mapping and confirmed the clause exists in it</li>
+</ul>
+
+<div class="section-head">BUILD THE REPORT — derivative sections</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Froze Section 3 findings before writing any derived section</li>
+  <li><input type="checkbox"> Derived the Section 2 findings table from the frozen findings — never retyped it</li>
+  <li><input type="checkbox"> Redacted every secret value; kept usernames, hosts and paths</li>
+  <li><input type="checkbox"> Wrote how-to-replicate as numbered steps a junior IT reader can follow without gaps</li>
+  <li><input type="checkbox"> Wrote remediation in tiers with every empty tier omitted</li>
+  <li><input type="checkbox"> Wrote the executive summary last, every sentence derived from a finished finding</li>
+  <li><input type="checkbox"> Made every technical term in Section 1 pay the jargon tax</li>
+  <li><input type="checkbox"> Verified every step of the compromise scenario traces to an actual finding</li>
+  <li><input type="checkbox"> Counted the risk chart bars from the findings table</li>
+</ul>
+
+<div class="section-head">SHIP IT — quality and sign-off</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Ran the nine-line QA sweep top to bottom on the full report</li>
+  <li><input type="checkbox"> Resolved or honestly declared every [VERIFY] flag</li>
+  <li><input type="checkbox"> Recorded a rebuttal note for every client severity dispute — facts, decisions, names</li>
+  <li><input type="checkbox"> Set version number, and got sign-off from a named human who read the whole report</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">CLOSING NOTE</div>
+  The rule that started the course is the rule that ends it: <strong>no quote, no finding</strong>. Severity is arithmetic, summaries are derivatives, QA is a checklist — and everything a client is asked to believe has a receipt. Ship reports you would sign as the reader.
+</div>
+`
+    }
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
