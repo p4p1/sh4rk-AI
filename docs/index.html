@@ -137,16 +137,22 @@
     <h1>sh4rk<span>-AI</span> playground</h1>
     <p class="sub">Interactive courses front and center — plus the vibecoded tools and AI skills that orbit them.</p>
     <div class="disclaimer">
-      <b>Reality check:</b> everything here was built by chatting with an AI — the
-      course content, the engine, this very page. Courses come <b>as-is</b>: free,
-      no warranty, no support, just fun. Facts were researched at build time and
-      tools move fast, so verify before you rely on anything. Content assumes lab
-      machines and authorized targets only — the offensive-security framing of the
-      rest of the repo applies here too.
-      <br><b>Scope:</b> courses come from three places — random ideas I had,
-      topics I wanted to learn fast &amp; cheap, and deep dives into my own projects.
-      That's the whole catalog. No curriculum, no promise of coverage — whatever
-      felt worth building that day.
+      <b>What this is:</b> every course here — content, the generation engine, this
+      page — came out of chatting with an AI. No hand-written curriculum, no
+      editorial team, just me directing it toward whatever I wanted built that day:
+      a random idea, something I wanted to learn fast &amp; cheap, or a deep dive
+      into one of my own projects. That's the whole catalog — no promise of
+      coverage, no roadmap.
+      <br><b>What it's not:</b> a product, a service, or something I'm standing behind
+      long-term. Courses are free, as-is, no warranty, no support. Facts were
+      accurate at build time — tools and research move fast, so verify before
+      relying on anything technical here.
+      <br><b>Scope note:</b> this is offensive security content. Lab machines and
+      authorized targets only — same rules as the rest of this repo.
+      <br>If you want a sense of what 12+ years of systems/offensive work looks like
+      when pointed at an AI with actual judgment behind the wheel, this is that.
+      If you want the structured, standing-behind-it version, that's the
+      <a href="https://leosmith.wtf/work/">service pages</a>, not this.
     </div>
   </div>
 
@@ -229,6 +235,13 @@ const COURSES = [
     one: "The full arc from raw engagement evidence to sign-off-ready report: evidence discipline (no quote, no finding), finding anatomy, severity bands that stay consistent, CVSS v3.1 as hand-computed vector math verified against the FIRST spec, remediation engineers will actually do, and an executive summary written last because outlines lie — ending in an exportable runbook.",
     tags: ["13 modules", "23-item runbook", "report writing", "CVSS math"],
     accent: "#D64545",
+  },
+  {
+    title: "Pentesting as Compliance Evidence — OFFSEC → GRC",
+    file: "compliance-course/compliance-course.html",
+    one: "The OFFSEC → GRC translation: four regimes — PCI DSS v4.x, ISO 27001, NIS2, DORA — each covered as a requirements module plus an evidence module, what the framework demands and then what the QSA, auditor or supervisor actually accepts. CISO-objection drills in every module, a cross-framework map, and a claim-only drill deck with no printed answers. Legal state pinned to the December 2026 snapshot, IR 2024/2690 scoped to digital-infrastructure providers.",
+    tags: ["13 modules", "24-item drill deck", "GRC", "compliance evidence"],
+    accent: "#4c8bd9",
   },
 ];
 const grid = document.getElementById("grid");

@@ -989,7 +989,7 @@ const COURSE = {
 </ul>
 
 <div class="section-head">WHERE PENTESTING ENTERS</div>
-<p>The directive's operative text never says "penetration test" — only its recitals do, noting that MSSPs in areas like incident response, penetration testing, security audits and consultancy are high-trust providers deserving <em>increased diligence</em> in selection (that is your vendor-qualification story, from the law itself). The testing obligation arrives through <strong>Implementing Regulation (EU) 2024/2690</strong> (17 October 2024), which concretizes Art 21(2): its effectiveness-assessment section requires security tests under a <em>dedicated policy</em> — which "may include automated or manual tests, penetration tests, vulnerability scanning, static and dynamic application security tests, configuration tests or security audits" — performed at system set-up, after significant upgrades or modifications, or after maintenance. Findings feed the entity's effectiveness policies and independent reviews.</p>
+<p>The directive's operative text never says "penetration test" — only its recitals do, noting that MSSPs in areas like incident response, penetration testing, security audits and consultancy are high-trust providers deserving <em>increased diligence</em> in selection (that is your vendor-qualification story, from the law itself). The testing duty itself applies to <em>every</em> NIS2 entity straight from the directive's operative text — Article 21(2)(f), policies and procedures to assess the effectiveness of cybersecurity risk-management measures. On top of it sits <strong>Implementing Regulation (EU) 2024/2690</strong> (17 October 2024) — and scope it before you cite it: it is binding only on the <em>digital-infrastructure</em> subgroup (cloud, data centres, DNS, CDN, managed security and similar). For everyone else — industrial and manufacturing entities included — it is not a direct obligation but persuasive interpretive guidance, the language national authorities draw on when assessing whether Art 21(2) measures are real. What it describes: security tests under a <em>dedicated policy</em> — which "may include automated or manual tests, penetration tests, vulnerability scanning, static and dynamic application security tests, configuration tests or security audits" — performed at system set-up, after significant upgrades or modifications, or after maintenance. Findings feed the entity's effectiveness policies and independent reviews.</p>
 
 <div class="callout">
   <div class="c-label">FREQUENCY — THE HONEST ANSWER</div>
@@ -999,7 +999,7 @@ const COURSE = {
 <div class="callout info">
   <div class="c-label">CISO SAYS / YOU SAY</div>
   <p><strong>CISO:</strong> "NIS2 requires an annual penetration test, doesn't it?"</p>
-  <p><strong>You:</strong> "Neither the directive nor Implementing Regulation 2024/2690 fixes a cadence — testing frequency follows the entity's own policy under Article 21(2)(f), with defined triggers: set-up, significant changes, maintenance. What the law fixes is supervision: Art 32 audits by an independent body or the authority for essential entities. Build the policy around risk, not around a fixed annual date — it survives scrutiny better."</p>
+  <p><strong>You:</strong> "Neither the directive nor Implementing Regulation 2024/2690 fixes a cadence — testing frequency follows the entity's own policy under Article 21(2)(f). That regulation binds digital-infrastructure providers directly, so its trigger list (set-up, significant changes, maintenance) is law for them; for the rest of us it is guidance national authorities lean on. What the law fixes for everyone is supervision: Art 32 audits by an independent body or the authority for essential entities. Build the policy around risk, not around a fixed annual date — it survives scrutiny better."</p>
   <p><strong>CISO:</strong> "We're not a bank or a power grid — NIS2 isn't about us."</p>
   <p><strong>You:</strong> "It covers 18 sectors, including public administration, digital infrastructure, postal services, waste management and critical manufacturing. Size decides essential versus important, which decides whether supervision is ex-ante or ex-post — and under Article 20, management is personally on the hook either way. Worth checking before assuming you're out."</p>
 </div>
@@ -1014,7 +1014,7 @@ const COURSE = {
   <div class="expand-body">
     <ul>
       <li>Directive (EU) 2022/2555 full text (Art 20, 21, 23, 32, 34; recitals 86–87): <code>eur-lex.europa.eu</code>, CELEX 32022L2555</li>
-      <li>Commission Implementing Regulation (EU) 2024/2690 (Art 21(2) technical requirements; security-test triggers): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
+      <li>Commission Implementing Regulation (EU) 2024/2690 (Art 21(2) technical requirements — binding on digital-infrastructure providers; security-test triggers): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
       <li>European Commission, NIS2 policy and transposition pages (deadline, 19 reasoned opinions of 7 May 2025, Jan 2026 amendment proposal): <code>digital-strategy.ec.europa.eu/en/policies/nis2-directive</code></li>
     </ul>
   </div>
@@ -1031,7 +1031,7 @@ const COURSE = {
 
 <div class="section-head">STRUCTURE FOR A SUPERVISOR'S FILE</div>
 <ul>
-  <li><strong>The testing policy itself</strong> — per Implementing Regulation 2024/2690, tests run under a dedicated policy with defined triggers (set-up, significant changes, maintenance). Your engagement letter should visibly implement that policy, including the trigger that caused this engagement.</li>
+  <li><strong>The testing policy itself</strong> — Art 21(2)(f) demands one from every entity; IR 2024/2690 supplies the shape everyone recognises: tests under a dedicated policy with defined triggers (set-up, significant changes, maintenance) — binding on digital-infrastructure providers, persuasive guidance for everyone else. Your engagement letter should visibly implement that policy, including the trigger that caused this engagement.</li>
   <li><strong>Findings mapped to Art 21(2) items</strong> — a supply-chain exposure routes to (d), a patch-management failure to (e), an untested control assumption to (f). Authorities think in article numbers; meet them there.</li>
   <li><strong>Corrective-action trail with dates</strong> — Art 21(4) requires entities that find non-compliance to take "without undue delay, all necessary, appropriate and proportionate corrective measures." Your findings-and-retest documentation is literally the shape of that obligation. Dated findings, dated fixes, dated retest.</li>
   <li><strong>Incident-relevant severity framing</strong> — Art 23 cares about operational disruption, financial loss, and harm to service recipients. Flag findings that plausibly constitute or trigger significant incidents in that vocabulary, not just CVSS.</li>
@@ -1044,14 +1044,14 @@ const COURSE = {
 </div>
 
 <div class="section-head">EVIDENCE-BUILT vs. INCIDENTAL</div>
-<p>Incidental: an annual pentest PDF in a drawer, produced when the client remembered. Evidence-built: a testing policy mapped to the IR 2024/2690 triggers, findings tied to Art 21(2) items, a corrective-action loop that runs on dates rather than intentions, the retest finished before the supervisory cycle opens, and an evidence pack (commands, logs, timestamps) that answers an Art 32(2)(g) request in minutes. When the ad hoc audit after a significant incident comes — and Art 32(2)(c) is exactly that — the difference decides whether the entity reads as managed or as lucky.</p>
+<p>Incidental: an annual pentest PDF in a drawer, produced when the client remembered. Evidence-built: a testing policy mapped to the IR 2024/2690 triggers — law for digital-infrastructure providers, the shape supervisors expect everywhere else — findings tied to Art 21(2) items, a corrective-action loop that runs on dates rather than intentions, the retest finished before the supervisory cycle opens, and an evidence pack (commands, logs, timestamps) that answers an Art 32(2)(g) request in minutes. When the ad hoc audit after a significant incident comes — and Art 32(2)(c) is exactly that — the difference decides whether the entity reads as managed or as lucky.</p>
 
 <div class="callout info">
   <div class="c-label">CISO SAYS / YOU SAY</div>
   <p><strong>CISO:</strong> "The regulator can't just demand our pentest report — that's an internal document."</p>
   <p><strong>You:</strong> "For essential entities, Article 32(2)(g) does precisely that: requests for evidence of implementation, including results of security audits by a qualified auditor and the underlying evidence. A clean, controlled report handed over on request is a strong position; an authority reconstructing your security posture through an ad hoc audit is not."</p>
   <p><strong>CISO:</strong> "We self-assess our controls' effectiveness every year — that satisfies 21(2)(f)."</p>
-  <p><strong>You:</strong> "(f) requires policies and procedures to <em>assess</em> effectiveness — and the implementing regulation describes how: tests, including penetration tests, under a dedicated policy, feeding independent reviews. Self-assessment without test evidence reads as paper-only, and after a significant incident, the ad hoc audit tests whether the assessment was real."</p>
+  <p><strong>You:</strong> "(f) requires policies and procedures to <em>assess</em> effectiveness — and IR 2024/2690 describes how authorities read that: tests, including penetration tests, under a dedicated policy, feeding independent reviews — law for digital-infrastructure providers, guidance that carries real weight for the rest. Self-assessment without test evidence reads as paper-only, and after a significant incident, the ad hoc audit tests whether the assessment was real."</p>
 </div>
 
 <p>Next: DORA — threat-led penetration testing, TIBER-EU, and the one engagement type a standard pentest cannot substitute for.</p>
@@ -1064,7 +1064,7 @@ const COURSE = {
   <div class="expand-body">
     <ul>
       <li>Directive (EU) 2022/2555, Art 21(4), 23, 32(2)(b)(c)(e)(g), 34: <code>eur-lex.europa.eu</code>, CELEX 32022L2555</li>
-      <li>Implementing Regulation (EU) 2024/2690, Art 2–3 and Annex (testing policy, triggers, security-test types): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
+      <li>Implementing Regulation (EU) 2024/2690, Art 2–3 and Annex (testing policy, triggers, security-test types; binds digital-infrastructure providers only): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
       <li>Commission NIS2 transposition page (state of play, May 2025 reasoned opinions): <code>digital-strategy.ec.europa.eu/en/policies/nis-transposition</code></li>
     </ul>
   </div>
@@ -1181,7 +1181,7 @@ const COURSE = {
 <table>
   <thead><tr><th></th><th>PCI DSS v4.x</th><th>ISO 27001</th><th>NIS2</th><th>DORA</th></tr></thead>
   <tbody>
-    <tr><td><strong>Testing driver</strong></td><td>numbered requirements (11.4)</td><td>entity's own risk cycle</td><td>Art 21(2)(f) + IR 2024/2690</td><td>Art 24–26 programme + TLPT</td></tr>
+    <tr><td><strong>Testing driver</strong></td><td>numbered requirements (11.4)</td><td>entity's own risk cycle</td><td>Art 21(2)(f); IR 2024/2690 for infra providers</td><td>Art 24–26 programme + TLPT</td></tr>
     <tr><td><strong>Frequency</strong></td><td>fixed cadences</td><td>none mandated</td><td>policy-based, trigger-driven</td><td>yearly (CIFs), TLPT every 3 years</td></tr>
     <tr><td><strong>Who tests</strong></td><td>qualified + organizationally independent</td><td>whoever the entity chooses (A.5.35 rewards independence)</td><td>"qualified auditor" (national reading)</td><td>Art 27 register-grade providers for TLPT</td></tr>
     <tr><td><strong>Evidence artifact</strong></td><td>QSA workpapers → ROC</td><td>SoA-routed, feeds 9.2/9.3/10.1</td><td>supervisor's Art 32 file</td><td>attestation + findings summary</td></tr>
