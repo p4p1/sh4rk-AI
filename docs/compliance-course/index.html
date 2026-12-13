@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #c9a84c;
+  --accent2:   #7d9fb5;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg:       #f6f4ef;
+  --bg2:      #efece4;
+  --bg3:      #e6e2d7;
+  --bg-hover: #ddd8cb;
+  --border:    #d3cec1;
+  --text:      #33372e;
+  --text-dim:  #75796d;
+  --text-hi:   #1b1f16;
+  --accent:    #8a6d1f;
+  --accent2:   #4c6879;
+  --danger:    #b03a3a;
+  --success:   #2e7050;
+  --pre-fg:    #4c6879;
+  --btn-primary-fg: #fff;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'offsec-compliance-playbook',
+  label: 'OFFSEC → GRC',
+  title: 'Pentesting as Compliance Evidence',
+  theme: {
+    accent: '#4c8bd9',
+    accent2: '#7db59a',
+    light: { accent: '#3a6da8', accent2: '#4c8b68' }
+  },
+  modules: [
+    {
+      id: 'from-box-to-binder',
+      section: 'ORIENTATION',
+      title: 'From box to binder',
+      sub: 'How technical testing becomes compliance evidence — and what actually changes when you sell it that way.',
+      content: `
+<p>You already know how to break things. This course is about the other half of the consulting job you are moving into: turning that work into something a compliance function can buy, an auditor can consume, and a regulator will accept. That is a translation skill, not a technical one — mapping <em>what you did on the box</em> to <em>what the framework says must be true about the environment</em>, in the framework's own language.</p>
+
+<p>The mental model for everything that follows: compliance frameworks do not consume exploits, shells, or even CVSS scores directly. They consume <strong>verifiable statements about controls</strong>. Your report becomes evidence the moment someone can trace a line from what you tested, to which control the result speaks to, to which requirement that control satisfies — produced by a party the framework considers credible, in a form the auditor can file.</p>
+
+<div class="section-head">THE EVIDENCE CHAIN</div>
+<p>Every framework in this course — PCI DSS, ISO/IEC 27001, NIS2, DORA — buys the same five things in its own dialect:</p>
+<ul>
+  <li><strong>Scope</strong> — what was tested, defined so the auditor can match it to the boundary <em>they</em> care about: the CDE, the ISMS scope, the critical functions.</li>
+  <li><strong>Methodology</strong> — what you did and how, documented well enough that a peer could sanity-check it. Thin methodology sections are the number-one reason reports get questioned.</li>
+  <li><strong>Independence / qualification</strong> — who performed the work. Frameworks disagree loudly here, and the disagreements are money: PCI accepts an organizationally independent, qualified tester; DORA TLPT demands providers from a supervised register.</li>
+  <li><strong>Control mapping</strong> — each finding states which control or requirement it implicates, in the framework's numbering, so the GRC team can route it without guessing.</li>
+  <li><strong>Disposition</strong> — what happened after: remediated and retested, compensating control, or risk-accepted, with dates and owners. Untested findings are open risk statements, not evidence.</li>
+</ul>
+
+<div class="callout">
+  <div class="c-label">PRINCIPLE</div>
+  A report that cannot answer <em>"which requirement does this page speak to?"</em> is a pentest that happens to help compliance. A report that answers it page by page is audit evidence. The rest of this course is that difference, framework by framework.
+</div>
+
+<div class="section-head">WHAT CHANGES IN PRACTICE</div>
+<p>Selling engagements as evidence changes the shape of the work before a single packet is sent: scope gets anchored to the framework's boundary instead of the interesting attack surface, rules of engagement include evidence expectations (timestamps, logs, artifacts, chain of custody), the report follows the framework's evidence grammar instead of your house template, and retest windows get scheduled around the framework's timelines rather than the client's convenience. None of that makes the testing weaker — it makes the paperwork load-bearing.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    The 2024–2026 shift — why older reports got away with thinner methodology
+  </div>
+  <div class="expand-body">
+    <p>Before 2024, testing clauses were vaguer and enforcement lighter, so a report with an ambiguous scope statement and a CVSS table often sailed through. Then the bar moved, repeatedly:</p>
+    <table>
+      <thead><tr><th>When</th><th>What moved</th><th>Why you care</th></tr></thead>
+      <tbody>
+        <tr><td>Mar 2022</td><td>PCI DSS v4.0 published; v3.2.1 retirement announced</td><td>the v4.x era begins</td></tr>
+        <tr><td>Jun 2024</td><td>PCI DSS v4.0.1 limited revision published — current version as of this course</td><td>text corrections, no new obligations</td></tr>
+        <tr><td>17 Oct 2024</td><td>NIS2 transposition deadline; NIS1 repealed from 18 Oct 2024</td><td>18 sectors fall under national law — unevenly across member states</td></tr>
+        <tr><td>17 Jan 2025</td><td>DORA applies across the EU financial sector</td><td>TLPT cycles and register requirements go live</td></tr>
+        <tr><td>31 Mar 2025</td><td>PCI DSS v4.x future-dated requirements became effective</td><td>items optional for two years are now mandatory</td></tr>
+        <tr><td>20 Jan 2026</td><td>European Commission proposed targeted NIS2 amendments</td><td>simplification package — proposed, not law yet</td></tr>
+      </tbody>
+    </table>
+    <p>Every one of these dates raised the bar on frequency, qualification, or methodology documentation. A report written to the old expectations now generates follow-up questions instead of sign-off — and follow-up questions are unbilled work.</p>
+  </div>
+</div>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "Compliance-driven pentests are checkbox exercises — the real value is an unprompted red team exercise."</p>
+  <p><strong>You:</strong> "A checkbox engagement is a scoping failure, not a testing failure. A compliance-anchored engagement proves something an unprompted red team can't: which specific obligations the environment fails today. That is the version a board and an auditor can both act on."</p>
+  <p><strong>CISO:</strong> "Our 2023 report should still count as evidence."</p>
+  <p><strong>You:</strong> "The bar moved after that report was written: PCI v4.x future-dated requirements became effective 31 March 2025, DORA has applied since 17 January 2025, and NIS2 has been transposing into national law since October 2024. Evidence freshness windows are now set by the frameworks, not by us."</p>
+</div>
+
+<p>Next: the GRC vocabulary you need cold — risk treatment plans, the Statement of Applicability, control families, residual risk — translated from the tester's side of the table.</p>
+`
+    },
+    {
+      id: 'grc-lingo-for-testers',
+      section: 'ORIENTATION',
+      title: 'GRC lingo, translated for testers',
+      sub: 'Risk treatment plans, SoA, control families, residual risk, management review — what they actually mean, and what the GRC person needs to hear.',
+      content: `
+<p>Most friction between offensive testers and GRC teams is a vocabulary dispute in disguise. You say "domain admin", they hear "an unowned risk entry that doesn't map to a control". You can hold your own with a GRC-focused CISO only if you speak the dialect natively — not to impress, but because every disagreement in this field (severity, scope, what counts as fixed) gets settled in GRC terms.</p>
+
+<div class="section-head">THE RISK PIPELINE</div>
+<p>GRC work runs on one loop: <strong>risk → treatment → residual risk → decision</strong>. A risk is an <em>asset</em> (something that matters), a <em>threat</em> (someone or something that could harm it), and a <em>vulnerability</em> (a condition that makes the threat plausible) — combined into a statement about business impact. Treatments come in four flavors: <strong>modify</strong> (fix the control), <strong>avoid</strong> (stop doing the risky thing), <strong>share</strong> (insurance, contracts, outsourced responsibility), and <strong>retain</strong> (accept it knowingly). What remains after treatment is <strong>residual risk</strong>, and it needs a named <strong>risk owner</strong> — a person, not a team — and a review date.</p>
+
+<div class="callout">
+  <div class="c-label">TESTER TRANSLATION</div>
+  A finding is a vulnerability plus context. A <em>risk statement</em> is what the client does with it: asset + threat + control failure + impact. If you word findings so this chain is half-built, the GRC team can lift them into the register without rewriting — that alone puts you ahead of most pentest vendors.
+</div>
+
+<div class="section-head">THE ISMS VOCABULARY</div>
+<p>Four ISO terms dominate every conversation, and each has a tester-side meaning:</p>
+<ul>
+  <li><strong>Statement of Applicability (SoA)</strong> — the ISO 27001 document that lists which Annex A controls apply, which are excluded, and the justification for each. For you it is the <em>scope bible</em>: controls excluded in the SoA are out of the audit, and usually out of scope for the pentest that feeds it.</li>
+  <li><strong>Control families</strong> — the 2022 Annex A groups controls into four themes: A.5 organizational, A.6 people, A.7 physical, A.8 technological (93 controls total). Knowing the family of a finding is what lets you route it: a webshell via password reuse is not a A.8 finding only — it implicates A.5 access governance too.</li>
+  <li><strong>Management review (clause 9.3)</strong> — top management formally reviews the ISMS at planned intervals. Your findings only become real to a certifying auditor if they can be shown surfacing in this loop, with decisions attached.</li>
+  <li><strong>Audit trail</strong> — for GRC, evidence of who did what, when, with timestamps and attribution that survive scrutiny. For you, it means your report needs methodology dates, tester identities, tool versions, and retest results — the artifacts an auditor can re-verify years later.</li>
+</ul>
+
+<div class="section-head">TESTER SAYS / GRC HEARS</div>
+<table>
+  <thead><tr><th>Tester says</th><th>GRC needs to hear</th></tr></thead>
+  <tbody>
+    <tr><td>"I got domain admin in four hours"</td><td>"Access control family (A.5) + authentication controls (A.8.5) failed under realistic attack conditions; blast radius includes all identity-backed assets"</td></tr>
+    <tr><td>"Unauthenticated RCE on the edge box"</td><td>"Exploitability is network-level; affected asset runs a critical business function; patch-management control (A.8.8) has a gap; interim exposure since X"</td></tr>
+    <tr><td>"We fixed it, rescan clean"</td><td>"Remediation verified by retest on date Y; residual risk pending configuration hardening; owner: named engineer"</td></tr>
+  </tbody>
+</table>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "Your report says 'critical', but our risk register only tracks risks to assets, not vulnerabilities — so where does this go?"</p>
+  <p><strong>You:</strong> "A finding is the vulnerability half of a risk statement. Give me the asset owner and business impact context, and I'll hand you register-ready risk statements — asset, threat, failed control, impact. CVSS stays as a technical prioritization input, not the risk value."</p>
+  <p><strong>CISO:</strong> "We'll risk-accept everything in this round, so severity wording doesn't matter."</p>
+  <p><strong>You:</strong> "Acceptable — but retention is a treatment decision: it needs a named owner, criteria, and a review date, or it's not a decision, it's a documentation gap. Auditors flag unowned acceptances first, and the next test that finds the same issue now generates a nonconformity with history attached."</p>
+</div>
+
+<p>Next: PCI DSS v4.0 — what the standard actually requires of testing, and where a QSA's scrutiny actually lands.</p>
+`
+    },
+    {
+      id: 'pci-dss-requirements',
+      section: 'PCI DSS V4.0',
+      title: 'What PCI DSS v4.0 actually demands',
+      sub: 'Requirement 11 in the v4.x era: scanning vs. pentesting, who counts as qualified, scope, and the 2025 phase-in that changed the bar.',
+      content: `
+<p>PCI DSS is the odd one out in this course: a private, contractual standard enforced through acquirers and payment brands — what the PCI SSC calls <strong>compliance-accepting entities</strong> — rather than through a regulator. It is also the only framework here that writes testing obligations as prescriptive, numbered technical requirements, which is why your deliverables map so directly to it. Version context you need before any client conversation: v4.0 landed in March 2022, v3.2.1 retired 31 March 2024, the current version is v4.0.1 (June 2024, minor revision), and the 51 future-dated requirements became mandatory 31 March 2025.</p>
+
+<div class="section-head">WHAT REQUIREMENT 11 ACTUALLY DEMANDS</div>
+<p>Requirement 11 splits into two disciplines that clients constantly conflate:</p>
+<ul>
+  <li><strong>Vulnerability scanning</strong> — internal scans (now with <em>authenticated</em> scanning required, 11.3.1.2) and quarterly <em>external</em> scans performed by an ASV — 11.3.2.1. An ASV is a <strong>company</strong> approved by PCI SSC for exactly that service: a registry-gated, productized scan, not a pentest.</li>
+  <li><strong>Penetration testing</strong> — the 11.4 family, human-led: <strong>11.4.1</strong> requires a defined, documented, implemented methodology; <strong>11.4.2</strong> and <strong>11.4.3</strong> require internal and external pentest on a recurring basis (at least annually; service providers on tighter cadences); <strong>11.4.4</strong> — new in v4.0 — requires vulnerabilities <em>found in pentesting to be corrected</em>, with retesting implications; <strong>11.4.5 / 11.4.6</strong> require testing that segmentation controls actually isolate the CDE.</li>
+</ul>
+
+<div class="callout info">
+  <div class="c-label">SCOPE — WHERE QSAs LIVE</div>
+  The CDE, in PCI SSC's own glossary, is the system components, people, and processes that store, process, or transmit cardholder data or sensitive authentication data — <em>plus everything with unrestricted connectivity to them</em>. Scope grows through connectivity, not just data flows. Scoping errors are the number-one source of assessment pain, and segmentation testing (11.4.5) exists precisely to prove the smaller scope claim.
+</div>
+
+<div class="section-head">WHO IS ALLOWED TO TEST</div>
+<p>The distinction most GRC teams get wrong: PCI SSC <strong>does not certify pentest vendors</strong>. Company-level accreditation exists for ASVs (scanning) and QSAs (assessment validation) — not for penetration testing. What the standard demands instead is <strong>qualified personnel</strong> and <strong>organizational independence</strong>, defined in the PCI SSC glossary as a structure ensuring "no conflict of interest between the person or department performing the activity and the person or department assessing the activity." For a freelancer, that means: no testing environments you also manage or govern, and qualification evidence — certifications, methodology, track record — baked into the report.</p>
+
+<div class="section-head">THE 2025 PHASE-IN</div>
+<p>v4.0 introduced 64 new requirements; 51 were future-dated — "best practices" until 31 March 2025, mandatory after. The ones testers feel: e-commerce payment-page script integrity (6.4.3 and 11.6.1, born from e-skimming attacks), authenticated internal scanning, and expanded MFA reach. The reporting mechanics matter for scoping: per PCI SSC FAQ, an assessment completed before the effective date could mark future-dated requirements "Not Applicable," and reliance on a service provider holds only while that TPSP's assessment is under 12 months old. Also new in v4.x: the <strong>targeted risk analysis</strong> (TRA, requirement 12.3.1) — requirements that allow frequency flexibility now need a documented, requirement-specific TRA rather than a shrug.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "We just need the annual pentest letter for the acquirer — any pentest vendor will do."</p>
+  <p><strong>You:</strong> "What the acquirer accepts is a pentest scoped to the CDE, executed per a documented 11.4.1 methodology by independent, qualified testers, with found issues actually corrected per 11.4.4. A generic report that doesn't map to those is supplemental material, not requirement evidence."</p>
+  <p><strong>CISO:</strong> "Our pentest vendor needs to be PCI SSC certified, right?"</p>
+  <p><strong>You:</strong> "Only ASVs (scanning) and QSAs (assessment validation) are SSC company programs. For the pentest itself, the standard requires qualified, organizationally independent personnel — no vendor registry exists. The burden is on evidence of qualification, which is exactly where documented methodology and senior credentials carry the engagement."</p>
+</div>
+
+<p>Next: how to structure and word the pentest report so a QSA can lift it straight into the ROC — and the rejection triggers that generate follow-up questions instead of sign-off.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>PCI SSC glossary (organizational independence, CDE, segmentation, ASV, QSA, TRA): <code>pcisecuritystandards.org/glossary</code></li>
+      <li>PCI SSC FAQ 1234 (Req 11.3.2.1, ASV scans and what they do not prove): <code>pcisecuritystandards.org/faqs/1234</code></li>
+      <li>PCI SSC FAQ 1564 (future-dated reporting mechanics): <code>pcisecuritystandards.org/faqs/1564</code></li>
+      <li>PCI SSC podcast transcript, March 2025 (64 new / 51 future-dated requirements; 6.4.3 + 11.6.1; SAQ A changes): <code>blog.pcisecuritystandards.org</code></li>
+      <li>PCI SSC blog, TRA guidance (Nov 2023, requirement 12.3.1): <code>blog.pcisecuritystandards.org</code></li>
+      <li>Current standard + ROC templates: PCI SSC document library, <code>pcisecuritystandards.org/document_library</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'pci-dss-evidence',
+      section: 'PCI DSS V4.0',
+      title: 'PCI: reports a QSA accepts',
+      sub: 'Your real reader is the QSA building the ROC — structure, wording, rejection triggers, and the ASV-vs-pentest trap.',
+      content: `
+<p>Know your actual reader. The acquirer never sees your pentest report — the only validation artifacts that travel upstream are the official PCI SSC forms: the ROC, the Attestation of Compliance, SAQs, and the ASV Attestation of Scan Compliance. Your report is <strong>evidence the QSA consumes while building the ROC</strong>. That is the whole game: a QSA who can cite your work cleanly in their workpapers closes requirement 11.4 without follow-up; a QSA who can't, discounts it — and a discounted pentest still counts as performed, but the <em>requirements it was supposed to support</em> fail.</p>
+
+<div class="section-head">THE REPORT SHAPE A QSA CAN FILE</div>
+<ul>
+  <li><strong>Scope statement</strong> written against the client's own CDE definition — including systems with unrestricted connectivity, critical systems, and the segmentation being claimed. The QSA cross-checks this against their scoping work; mismatches are the top source of assessment pain.</li>
+  <li><strong>Methodology section</strong> that visibly satisfies 11.4.1: documented approach, application-layer <em>and</em> network-layer coverage, testing from inside and outside, treatment of segmentation (11.4.5), evidence retention. A one-line "industry best practices" methodology fails this check.</li>
+  <li><strong>Tester qualification and independence statement</strong> — who tested, credentials, and the organizational-independence declaration. Without it, the QSA must discount the work.</li>
+  <li><strong>Findings</strong> with requirement references, evidence artifacts (timestamps, commands, screenshots), and an impact statement a non-technical assessor can restate. CVSS is a prioritization input; the requirement implication is the evidence value.</li>
+  <li><strong>Disposition</strong> per 11.4.4: corrected findings with retest dates and results, open findings as risk statements, compensating controls in the spirit of the standard's own appendices. Findings with no disposition trail generate the follow-up questions that cost everyone money.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">REJECTION TRIGGERS</div>
+  Scope that quietly shrinks the CDE; methodology that isn't documented, only asserted; missing independence language; severity with no requirement mapping; a report dated outside the assessment window — the ROC's Date of Report is the completion date the QSA and entity agree on, and your evidence has to be current relative to it. And never dress your deliverable up as a "PCI compliance certificate": the SSC states plainly that only official forms validate anything, and certificates are not recognized even for third-party documentation purposes.
+</div>
+
+<div class="callout info">
+  <div class="c-label">ASV SCAN vs. PENTEST — NOT INTERCHANGEABLE</div>
+  An <strong>ASV scan</strong> (11.3.2.1) is quarterly, automated, external-only, and performed by a <em>company</em> from the PCI SSC registry — delivered on the official Attestation of Scan Compliance, pass/fail, rescan until pass. A <strong>penetration test</strong> (11.4) is human-led, CDE-scoped, performed by qualified independent testers, and consumed as ROC evidence. When a client says "we already have the ASV letter, that covers the pentest, right?" — it covers 11.3.2.1 and nothing else; PCI SSC guidance states the scan report is not an indication any other requirement is met. Two different requirements, two different evidence artifacts, two different vendor models.
+</div>
+
+<div class="section-head">EVIDENCE-BUILT vs. INCIDENTAL</div>
+<p>The incidental version: annual pentest on your house template, client forwards the PDF to the QSA, QSA pokes holes, scope questions fly, the retest lands after the assessment window. The evidence-built version: scope co-defined with the QSA's scoping documents before testing, segmentation validation inside the engagement, findings pre-mapped to requirements, the retest scheduled <em>before</em> the assessment window closes, and delivery timed so the QSA can cite it in the ROC. The testing is identical; the sequencing and the paperwork are not.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "Our last vendor sent a nice PCI compliance certificate with the pentest — that's what we file."</p>
+  <p><strong>You:</strong> "The SSC doesn't recognize certificates at all — only the official forms: ROC, AOC, SAQ, ASV attestation. A pentest report is ROC evidence, not a validation artifact. If your QSA can cite it in their workpapers, requirement 11.4 closes; a certificate can't do that."</p>
+  <p><strong>CISO:</strong> "Can't you just give the QSA your executive summary letter?"</p>
+  <p><strong>You:</strong> "The QSA needs the methodology, scope, independence, and disposition sections — the summary letter supports none of those. If they can't trace your testing to 11.4.1 and your corrections to 11.4.4, they'll discount the work, and the requirements fail despite the engagement having happened."</p>
+</div>
+
+<p>Next: ISO/IEC 27001 — where the cert is about the management system, and the pentest's evidentiary role looks completely different.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>PCI SSC blog, "Beware of PCI DSS Compliance Certificates" (Sep 2025, quoting FAQ 1220): <code>blog.pcisecuritystandards.org/beware-of-pci-dss-compliance-certificates</code></li>
+      <li>PCI SSC FAQ 1583 (ROC Date of Report = assessment completion date; AOC structure): <code>pcisecuritystandards.org/faqs/1583</code></li>
+      <li>PCI SSC FAQ 1234 (ASV scan reports are not compliance; supplemental materials not endorsed): <code>pcisecuritystandards.org/faqs/1234</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'iso-27001-requirements',
+      section: 'ISO/IEC 27001',
+      title: 'ISO 27001 and Annex A: what the cert actually requires',
+      sub: 'There is no pentest requirement — and that is exactly why the engagement has to be positioned differently.',
+      content: `
+<p>ISO/IEC 27001 certifies a <strong>management system</strong>, not an environment. The auditor's standing question is never "is this network secure" but "does this organization's ISMS identify, treat, and review its risks as documented." That single reframing explains everything the GRC side does that looks alien to a tester — and it repositions your work: a pentest is one of the few artifacts that speaks to whether the <em>treat</em> part is real. Version state: ISO/IEC 27001:2022 is current (the 2013 edition is withdrawn; a 2024 amendment added climate-change consideration to the context clauses — cosmetic, but auditors check it).</p>
+
+<div class="section-head">WHERE TESTING LIVES IN 27001</div>
+<p>Search the standard for a pentest requirement and you will not find one. No frequency, no qualified-tester registry, no prescriptive scope. Testing enters obliquely, through the ISMS's own machinery:</p>
+<ul>
+  <li><strong>Clause 6</strong> — risk assessment (6.1.2), risk treatment and the Statement of Applicability (6.1.3). The client's own risk decisions determine what testing they need, not the standard.</li>
+  <li><strong>Annex A controls</strong> the entity declares applicable: A.8.8 (management of technical vulnerabilities), A.8.29 (security testing in development), A.5.35 (independent review of information security), A.8.34 (protection of systems during audit testing — yes, that one applies to you when you test production).</li>
+  <li><strong>Clause 9</strong> — internal audit (9.2) samples the ISMS itself; management review (9.3) is where findings must surface with decisions attached.</li>
+</ul>
+
+<div class="callout">
+  <div class="c-label">THE CRITICAL ASYMMETRY</div>
+  Certification auditors verify that controls <strong>exist and operate as documented</strong> — not that they are <em>effective</em>. That is why "the auditor never asked for a pentest" is both true and meaningless: the audit samples control operation, and a pentest is effectiveness evidence the audit does not substitute for. Sophisticated clients buy testing precisely because the cert won't provide it. Sell it that way.
+</div>
+
+<div class="section-head">CERTIFICATION MECHANICS</div>
+<p>The cycle: initial certification in two stages (documentation review, then implementation audit), surveillance audits roughly annually, recertification every three years. Audit output is graded findings — <span class="tag red">MAJOR</span> nonconformities threaten the certificate and require fast remediation, <span class="tag amber">MINOR</span> ones require corrective action with agreed deadlines. Your pentest findings normally enter as inputs to the corrective-action and continual-improvement processes (clause 10), not as audit findings: twelve technical issues typically mean zero nonconformities — unless they expose a broken loop, like a vulnerability-management process (A.8.8) that never actually remediates anything.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "We're ISO 27001 certified and the auditor has never asked for a pentest — so we don't need one."</p>
+  <p><strong>You:</strong> "The cert attests the management system operates as documented. Effectiveness is inferred, not tested — your risk treatment says vulnerability risk is mitigated, and A.8.8 claims a working vulnerability-management control. An independent test is the cheapest evidence that the treatment works. If an incident ever lands, 'our unverified paper control' is the sentence that gets quoted."</p>
+  <p><strong>CISO:</strong> "You found twelve issues. Does that put our certificate at risk?"</p>
+  <p><strong>You:</strong> "Not by itself — findings route into corrective action with owners and dates, which is the ISMS working as designed. What threatens the cert is what the findings <em>reveal about the system</em>: a remediation loop that never closes, findings recurring across cycles, or evidence that management reviews never saw them. The count matters far less than the response."</p>
+</div>
+
+<p>Next: how to word and structure the report so it slots into the SoA, the internal audit trail, and the management review — the three places ISO evidence actually lives.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>ISO/IEC 27001:2022 catalog page (Edition 3, Oct 2022; 2013 withdrawn; Amd 1:2024 climate action): <code>iso.org/standard/27001</code></li>
+      <li>ISO/IEC 27002:2022 catalog page (control guidance companion, cannot be certified to): <code>iso.org/standard/75652.html</code></li>
+      <li>Annex A 2022 structure (93 controls, themes A.5/A.6/A.7/A.8) per the 27002:2022 control catalog</li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'iso-27001-evidence',
+      section: 'ISO/IEC 27001',
+      title: 'ISO: reports that satisfy control checks',
+      sub: 'The SoA is your routing table — where auditors actually probe, what wording lands, and the concealment trap.',
+      content: `
+<p>The Statement of Applicability is the most underrated document in your client engagement. It lists every Annex A control with an in/out decision and justification — which makes it the <strong>routing table for your findings</strong>. A finding tagged "A.8.8 gap" lands directly on a control the SoA says is in scope; a finding the SoA can't route becomes noise. Before writing a single page, get the SoA and the ISMS scope statement: controls excluded there are not audited, and usually should not be in your engagement scope either.</p>
+
+<div class="section-head">STRUCTURE THAT FITS THE AUDIT TRAIL</div>
+<ul>
+  <li><strong>Executive summary in risk-register language</strong> — asset, threat, failed control, business impact, residual risk. If the GRC team can lift lines straight into the risk register, your report becomes infrastructure instead of a PDF.</li>
+  <li><strong>Findings with Annex A control implications</strong> — not "unpatched internet-facing server" but "A.8.8 gap: no remediation SLA for internet-facing critical systems; asset: X; exposure window: Y days."</li>
+  <li><strong>Methodology, tester identity, independence statement</strong> — 27001 does not demand it, but A.5.35 (independent review) does the arguing for you: an independent test carries weight an internal one cannot, and internal-audit conventions expect documented method.</li>
+  <li><strong>Recommendations phrased as control changes</strong> — "implement monitoring on X (A.8.16)" beats "install updates." The client files the former as a risk-treatment update; the latter as a ticket.</li>
+  <li><strong>Versioned, dated, attributable</strong> — the report itself must survive the audit-trail expectations: who tested, when, with what tool versions, what changed between test and retest.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">WHERE SCRUTINY ACTUALLY LANDS</div>
+  Clients overestimate how deeply certification auditors probe technical findings — they sample, they check that the loop exists (detection → correction → review), they rarely re-verify technical claims. Where they are ruthless: the <strong>integrity of the nonconformity trail (10.1) and internal audit (9.2)</strong>. A pentest report that never surfaced in the management review pack is not a low-profile report — it is concealment, and concealment is major-nonconformity material. The uncomfortable finding must travel; the tidy one nobody acts on is the actual risk.
+</div>
+
+<div class="section-head">WORDING THAT SURVIVES</div>
+<p>Phrases auditors respond to, because they map to clauses: <em>"operational effectiveness of the control"</em>, <em>"risk treatment verification"</em>, <em>"within the ISMS scope"</em>, <em>"routed to management review (9.3)"</em>. Phrases that bounce: raw CVSS counts with no control context, "critical, patched" with no dates or ownership, anything requiring the auditor to invent the mapping themselves. The discipline is the same as PCI — traceability — but the destination is a management loop instead of a numbered requirement.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "We can't hand the ISO auditor a report full of criticals — it'll look terrible."</p>
+  <p><strong>You:</strong> "The auditor doesn't grade your CVSS count; they grade whether the management system responded. Findings with owners, dates, and corrective actions demonstrate the ISMS working. Withholding the report from the audit trail is the actual violation — concealment is major-nonconformity territory, findings never are."</p>
+  <p><strong>CISO:</strong> "Our last surveillance audit passed with zero pentest evidence. Why change anything?"</p>
+  <p><strong>You:</strong> "Passed means sampled controls existed and operated. Effectiveness was inferred from paper. An independent test converts that inference into evidence for A.8.8, feeds the internal audit program (9.2), and gives management review (9.3) something real to decide on — none of which the surveillance audit replaces."</p>
+</div>
+
+<p>Next: NIS2 — the EU directive that turned security testing from a best practice into a supervised obligation for 18 sectors.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>ISO/IEC 27001:2022 (clauses 6, 9, 10; Annex A) — structure per the published standard, catalog at <code>iso.org/standard/27001</code></li>
+      <li>ISO/IEC 27002:2022 (control catalog, guidance for A.8.8 / A.8.29 / A.5.35 / A.8.34 implementation): <code>iso.org/standard/75652.html</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'nis2-requirements',
+      section: 'NIS2',
+      title: 'NIS2: what the directive demands',
+      sub: 'Articles 20, 21, 23 and 32 in operator terms — where pentesting actually enters, and why the operative law is national.',
+      content: `
+<p>NIS2 (Directive (EU) 2022/2555) is a <strong>directive</strong>, not a regulation: it sets obligations for 18 sectors — energy, transport, health, banking, digital infrastructure, public administration, manufacturing of critical products, and more — but the operative law is each member state's <em>national transposition</em>. That detail defines your market: the deadline was 17 October 2024, but transposition lagged badly — on 7 May 2025 the Commission sent reasoned opinions to 19 member states for failing to notify full transposition, with Court of Justice referrals on the table. In January 2026 the Commission proposed targeted amendments to simplify compliance. Every engagement starts with one question: <em>which member state's law, and essential or important entity?</em></p>
+
+<div class="section-head">THE OBLIGATION CHAIN</div>
+<ul>
+  <li><strong>Article 21(1)</strong> — appropriate, proportionate, all-hazards cybersecurity measures. <strong>21(2)</strong> lists the minimum: (a) risk-analysis policies, (b) incident handling, (c) business continuity and crisis management, (d) supply chain security, (e) security in acquisition/development/maintenance <em>including vulnerability handling and disclosure</em>, <strong>(f) policies and procedures to assess the effectiveness of cybersecurity risk-management measures</strong>, (g) cyber hygiene and training, (h) cryptography, (i) HR security/access control/asset management, (j) MFA and secured communications.</li>
+  <li><strong>Article 20</strong> — the management body <em>approves</em> the Art 21 measures, <em>oversees</em> implementation, and is <strong>held liable for infringements</strong>, with mandatory training. This is why NIS2 conversations reach the board — and why technical findings suddenly have an audience.</li>
+  <li><strong>Article 23</strong> — significant-incident reporting: early warning within 24 hours of becoming aware, incident notification within 72 hours, final report no later than one month after the notification.</li>
+  <li><strong>Article 34</strong> — for essential entities, enforcement escalates to binding instructions, temporary service suspension, and even <em>prohibition of managerial functions</em> at CEO/legal-representative level.</li>
+</ul>
+
+<div class="section-head">WHERE PENTESTING ENTERS</div>
+<p>The directive's operative text never says "penetration test" — only its recitals do, noting that MSSPs in areas like incident response, penetration testing, security audits and consultancy are high-trust providers deserving <em>increased diligence</em> in selection (that is your vendor-qualification story, from the law itself). The testing obligation arrives through <strong>Implementing Regulation (EU) 2024/2690</strong> (17 October 2024), which concretizes Art 21(2): its effectiveness-assessment section requires security tests under a <em>dedicated policy</em> — which "may include automated or manual tests, penetration tests, vulnerability scanning, static and dynamic application security tests, configuration tests or security audits" — performed at system set-up, after significant upgrades or modifications, or after maintenance. Findings feed the entity's effectiveness policies and independent reviews.</p>
+
+<div class="callout">
+  <div class="c-label">FREQUENCY — THE HONEST ANSWER</div>
+  There is no fixed pentest cadence in NIS2 — frequency is risk-based, set by the entity's own policy. What is fixed: the <strong>supervision cadence for essential entities under Article 32</strong> — regular and targeted security audits by an independent body or the competent authority, on-site inspections including random checks, security scans, requests for evidence "such as the results of security audits carried out by a <strong>qualified auditor</strong> and the respective underlying evidence", plus ad hoc audits after significant incidents. Important entities get lighter, ex-post supervision. If a vendor sells "the mandatory NIS2 annual pentest," they are selling their calendar, not the law.
+</div>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "NIS2 requires an annual penetration test, doesn't it?"</p>
+  <p><strong>You:</strong> "Neither the directive nor Implementing Regulation 2024/2690 fixes a cadence — testing frequency follows the entity's own policy under Article 21(2)(f), with defined triggers: set-up, significant changes, maintenance. What the law fixes is supervision: Art 32 audits by an independent body or the authority for essential entities. Build the policy around risk, not around a fixed annual date — it survives scrutiny better."</p>
+  <p><strong>CISO:</strong> "We're not a bank or a power grid — NIS2 isn't about us."</p>
+  <p><strong>You:</strong> "It covers 18 sectors, including public administration, digital infrastructure, postal services, waste management and critical manufacturing. Size decides essential versus important, which decides whether supervision is ex-ante or ex-post — and under Article 20, management is personally on the hook either way. Worth checking before assuming you're out."</p>
+</div>
+
+<p>Next: what NIS2 supervision actually consumes as evidence — and how to structure the engagement so an Article 32 request is answered in minutes, not weeks.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Directive (EU) 2022/2555 full text (Art 20, 21, 23, 32, 34; recitals 86–87): <code>eur-lex.europa.eu</code>, CELEX 32022L2555</li>
+      <li>Commission Implementing Regulation (EU) 2024/2690 (Art 21(2) technical requirements; security-test triggers): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
+      <li>European Commission, NIS2 policy and transposition pages (deadline, 19 reasoned opinions of 7 May 2025, Jan 2026 amendment proposal): <code>digital-strategy.ec.europa.eu/en/policies/nis2-directive</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'nis2-evidence',
+      section: 'NIS2',
+      title: 'NIS2: evidence supervisors accept',
+      sub: 'No certificate exists — how Art 32 supervision consumes your report, and what a member-state-pinned engagement looks like.',
+      content: `
+<p>NIS2 has no certificate, no attestation form, no single validation artifact. What it has is <strong>supervision</strong>: a competent authority with real powers pulling evidence on demand. Your report's job is therefore different from the PCI and ISO cases — it is not filed, it is <em>summoned</em>. Design it to survive an Article 32 request: the authority can ask for documented cybersecurity policies (Art 32(2)(e)) and for "the results of security audits carried out by a qualified auditor and the respective underlying evidence" (Art 32(2)(g)) — note the phrase <em>underlying evidence</em>: the raw artifacts, not the polished PDF.</p>
+
+<div class="section-head">STRUCTURE FOR A SUPERVISOR'S FILE</div>
+<ul>
+  <li><strong>The testing policy itself</strong> — per Implementing Regulation 2024/2690, tests run under a dedicated policy with defined triggers (set-up, significant changes, maintenance). Your engagement letter should visibly implement that policy, including the trigger that caused this engagement.</li>
+  <li><strong>Findings mapped to Art 21(2) items</strong> — a supply-chain exposure routes to (d), a patch-management failure to (e), an untested control assumption to (f). Authorities think in article numbers; meet them there.</li>
+  <li><strong>Corrective-action trail with dates</strong> — Art 21(4) requires entities that find non-compliance to take "without undue delay, all necessary, appropriate and proportionate corrective measures." Your findings-and-retest documentation is literally the shape of that obligation. Dated findings, dated fixes, dated retest.</li>
+  <li><strong>Incident-relevant severity framing</strong> — Art 23 cares about operational disruption, financial loss, and harm to service recipients. Flag findings that plausibly constitute or trigger significant incidents in that vocabulary, not just CVSS.</li>
+  <li><strong>Independence statement</strong> — Art 32(2)(b) audits are performed by "an independent body or a competent authority." As an external qualified auditor, you <em>are</em> that category — say so explicitly, with the evidence.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">MEMBER-STATE VARIANCE IS THE TRAP</div>
+  Transposition is uneven — 19 member states received reasoned opinions in May 2025 for incomplete transposition, and national laws diverge on registration, thresholds, supervision intensity, and sometimes additional testing rules. An engagement scoped to "NIS2" without pinning the member state is scoped to nothing: the deliverable must satisfy the national competent authority's expectations, in the national legal context, possibly in the national language. Ask the member state first, then scope.
+</div>
+
+<div class="section-head">EVIDENCE-BUILT vs. INCIDENTAL</div>
+<p>Incidental: an annual pentest PDF in a drawer, produced when the client remembered. Evidence-built: a testing policy mapped to the IR 2024/2690 triggers, findings tied to Art 21(2) items, a corrective-action loop that runs on dates rather than intentions, the retest finished before the supervisory cycle opens, and an evidence pack (commands, logs, timestamps) that answers an Art 32(2)(g) request in minutes. When the ad hoc audit after a significant incident comes — and Art 32(2)(c) is exactly that — the difference decides whether the entity reads as managed or as lucky.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "The regulator can't just demand our pentest report — that's an internal document."</p>
+  <p><strong>You:</strong> "For essential entities, Article 32(2)(g) does precisely that: requests for evidence of implementation, including results of security audits by a qualified auditor and the underlying evidence. A clean, controlled report handed over on request is a strong position; an authority reconstructing your security posture through an ad hoc audit is not."</p>
+  <p><strong>CISO:</strong> "We self-assess our controls' effectiveness every year — that satisfies 21(2)(f)."</p>
+  <p><strong>You:</strong> "(f) requires policies and procedures to <em>assess</em> effectiveness — and the implementing regulation describes how: tests, including penetration tests, under a dedicated policy, feeding independent reviews. Self-assessment without test evidence reads as paper-only, and after a significant incident, the ad hoc audit tests whether the assessment was real."</p>
+</div>
+
+<p>Next: DORA — threat-led penetration testing, TIBER-EU, and the one engagement type a standard pentest cannot substitute for.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Directive (EU) 2022/2555, Art 21(4), 23, 32(2)(b)(c)(e)(g), 34: <code>eur-lex.europa.eu</code>, CELEX 32022L2555</li>
+      <li>Implementing Regulation (EU) 2024/2690, Art 2–3 and Annex (testing policy, triggers, security-test types): <code>eur-lex.europa.eu</code>, CELEX 32024R2690</li>
+      <li>Commission NIS2 transposition page (state of play, May 2025 reasoned opinions): <code>digital-strategy.ec.europa.eu/en/policies/nis-transposition</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'dora-tlpt-requirements',
+      section: 'DORA',
+      title: 'DORA and TLPT: regulated red teaming',
+      sub: 'Articles 24–27 in operator terms — the testing ladder, the provider bar, and why TLPT is a different species of engagement.',
+      content: `
+<p>DORA (Regulation (EU) 2022/2554) has applied since 17 January 2025 to roughly twenty types of financial entities — and unlike NIS2 it is a <strong>regulation</strong>: directly applicable, no national transposition lag. It is also the strictest testing regime of the four frameworks, and the only one that prescribes a specific engagement type with a specific methodology. The testing obligations form a ladder:</p>
+
+<div class="section-head">THE LADDER — ART 24 → 25 → 26</div>
+<ul>
+  <li><strong>Article 24</strong> — every financial entity above microenterprise maintains a comprehensive, risk-based <em>digital operational resilience testing programme</em> inside its ICT risk-management framework. Tests by independent parties (internal allowed with conflict safeguards), remediation policies for everything found, and <strong>at least yearly tests on all ICT systems supporting critical or important functions (CIFs)</strong>.</li>
+  <li><strong>Article 25</strong> — the test menu: vulnerability assessments and scans, open source analyses, network security assessments, gap analyses, physical security reviews, questionnaires, source code reviews where feasible, scenario-based, compatibility, performance, end-to-end testing, and penetration testing. <em>This is where your standard pentest lives in DORA-world.</em></li>
+  <li><strong>Article 26</strong> — TLPT: entities identified by their competent authority carry out <strong>advanced threat-led penetration testing at least every three years</strong> (frequency adjustable by the authority), covering several or all CIFs, <strong>performed on live production systems</strong>, scope validated by the authority, outsourced ICT services includable. Authorities receive a summary of findings, remediation plans, and documentation — and issue an <strong>attestation enabling mutual recognition</strong> across authorities. Internal testers are possible, but external testers must be contracted every third test; significant credit institutions use external testers only.</li>
+</ul>
+
+<div class="section-head">THE PROVIDER BAR — ART 27</div>
+<p>TLPT testers must be, in the regulation's own terms: of the <em>highest suitability and reputability</em>; demonstrably expert in <strong>threat intelligence, penetration testing and red team testing</strong>; <strong>certified by an accreditation body in a member state, or adhering to formal codes of conduct or ethical frameworks</strong>; backed by an independent assurance or audit report on their TLPT risk management; and covered by <strong>professional indemnity insurance</strong> including misconduct and negligence. The TLPT Regulatory Technical Standard (Regulation (EU) 2025/1190) operationalizes this and underpins the European register of TLPT providers. For a freelancer: Art 25 pentests are sellable today; TLPT requires meeting the Art 27 bar — a position to grow into deliberately, not to bluff.</p>
+
+<div class="callout">
+  <div class="c-label">WHY TLPT ≠ A REALLY GOOD PENTEST</div>
+  TLPT follows the ECB's TIBER-EU framework (published 2018, updated 2024/2025 for full DORA alignment): <strong>bespoke threat intelligence</strong> drives the scenario, the <strong>blue team is unaware</strong> (only a small control team knows a test is running), the authority oversees the whole cycle, there is <strong>no pass/fail outcome</strong> — the product is resilience learning — and the test ends with a regulator-signed <strong>attestation</strong>. A pentest, however thorough, cannot be retro-fitted with any of those properties. That is the categorical difference a GRC CISO needs you to articulate.
+</div>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "We'll make our annual pentest extra thorough this year and call it TLPT for the supervisor."</p>
+  <p><strong>You:</strong> "Art 26 TLPT is a different instrument, not a difficulty setting: authority-validated scope on live production, bespoke threat intel, an unaware blue team, TIBER-EU methodology, and an attestation at the end. The supervisor identifies the entity and drives the cycle — a great pentest can't be upgraded into it after the fact. What we <em>can</em> do is run the Art 25 programme well so the TLPT cycle lands on prepared ground."</p>
+  <p><strong>CISO:</strong> "DORA means a pentest every year, correct?"</p>
+  <p><strong>You:</strong> "Close: Art 24(6) requires at least yearly tests of ICT systems supporting critical or important functions — but the test type comes from your risk-based programme; Art 25 lets that be scans, reviews, or pentests. TLPT is the separate, authority-driven three-year cycle. Yearly ≠ pentest; three-year ≠ optional."</p>
+</div>
+
+<p>Next: what a TIBER-EU cycle actually produces — the deliverables, the confidentiality model, and what the supervisor receives at the end.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Regulation (EU) 2022/2554 (DORA), Art 24, 25, 26, 27: <code>eur-lex.europa.eu</code>, CELEX 32022R2554</li>
+      <li>RTS on Threat-Led Penetration Testing, Regulation (EU) 2025/1190 (linked from the EIOPA DORA Level-2 page): <code>eiopa.europa.eu/digital-operational-resilience-act-dora_en</code></li>
+      <li>ECB, "What is TIBER-EU?" (five-team model, no pass/fail, 2024 update for DORA alignment): <code>ecb.europa.eu/paym/cyber-resilience/tiber-eu</code></li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'dora-tlpt-evidence',
+      section: 'DORA',
+      title: 'DORA: what a TIBER-EU cycle produces',
+      sub: 'The deliverable set, the confidentiality model, and what the authority actually receives — the evidence shape a pentest never has.',
+      content: `
+<p>A TIBER-EU test is not a report handed to a client; it is a supervised process with defined phases, artifacts, and a confidentiality model. The framework runs in three phases — <strong>preparation, testing, closure</strong> — and the ECB's framework document (2025 edition) is explicit that an entity completing a test under a national TIBER implementation <em>is DORA TLPT-compliant</em>, assuming the formal authority requirements are met.</p>
+
+<div class="section-head">THE DELIVERABLE SET</div>
+<ul>
+  <li><strong>Generic Threat Landscape (GTL)</strong> — optional pre-test intelligence product framing the threat environment.</li>
+  <li><strong>Targeted Threat Intelligence Report (TTIR)</strong> — the threat intelligence provider's bespoke analysis of the threats to <em>this</em> entity, with reconnaissance. This is the input that makes the test "threat-led."</li>
+  <li><strong>Red Team Test Plan (RTTP)</strong> — the red team testers' attack scenarios, built on the TTIR: concrete targets (<strong>flags</strong> to capture), TTPs of relevant threat actors, risk-management controls, and planned <strong>leg-ups</strong> (pre-approved assistance points, logged) in case of time constraints. Approved by the control team and the authority-side TIBER cyber team before active testing.</li>
+  <li><strong>Active testing</strong> on live production systems, black-box by default (grey-box where the entity provides information an advanced attacker could obtain anyway).</li>
+  <li><strong>Closure</strong> — the blue team is informed, then the value extraction: a <strong>replay</strong> of the attack from both sides, <strong>purple teaming</strong> and remediation exercises, and the authority's <strong>attestation</strong> confirming framework compliance — the instrument that makes the test mutually recognizable across member states.</li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">CONFIDENTIALITY IS STRUCTURAL</div>
+  The test's validity depends on the blue team not knowing it is happening: only a small <strong>control team</strong> inside the entity is in the know, external providers operate under NDAs, and artifacts (TTIR, RTTP, findings) are tightly held. One practical consequence for you: TIBER/TLPT work does not portfolio well. Your evidence of competence is your register entry and references, not report samples — budget sales conversations accordingly.
+</div>
+
+<div class="section-head">WHAT THE AUTHORITY RECEIVES</div>
+<p>Per DORA Art 26(6)–(7): a <strong>summary of the relevant findings</strong>, the <strong>remediation plans</strong>, and the documentation demonstrating the TLPT met the requirements — followed by the authority's attestation for mutual recognition. That is deliberately <em>less</em> than the full technical record, which stays with the entity and the control team: the supervisor gets assurance, not exploit chains. If a client asks you to "just send the full report to the regulator," the framework says otherwise — and the disclosure rules are part of what the attestation covers.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "The TLPT report will land on my desk and go straight to the board, right?"</p>
+  <p><strong>You:</strong> "It lands with the control team first, and the board gets the lessons-learned view: how far the red team progressed flag by flag, what detected and what didn't, remediation plan with owners. The authority gets a findings summary and the remediation plan, plus the attestation. The full TTP-level detail stays controlled — that compartmentalization is the framework working, not information hiding."</p>
+  <p><strong>CISO:</strong> "Why can't we reuse our TLPT findings as evidence for the ISO audit and the NIS2 supervisor?"</p>
+  <p><strong>You:</strong> "The summary and remediation plan can support both — resilience testing is resilience testing. But the detail is confidentiality-bound, and each framework wants its own shape anyway: ISO wants control mappings, NIS2 wants Art 21 items and corrective dates. Extract per-consumer summaries once, and never ship the TTIR or RTTP anywhere near a general audit file."</p>
+</div>
+
+<p>Next: synthesis — how one engagement can serve several frameworks at once, where the overlap ends, and where DORA draws the categorical line.</p>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Sources for this module
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>TIBER-EU framework, 2025 edition (phases, GTL/TTIR/RTTP, flags, leg-ups, closure with replay/purple teaming/attestation): <code>ecb.europa.eu/pub/pdf/other/ecb.tiber_eu_framework_2025</code></li>
+      <li>ECB, "What is TIBER-EU?" (five teams: blue team, threat intel provider, red team testers, control team, TIBER cyber team): <code>ecb.europa.eu/paym/cyber-resilience/tiber-eu</code></li>
+      <li>DORA Art 26(6)–(7) (authority submissions and attestation): <code>eur-lex.europa.eu</code>, CELEX 32022R2554</li>
+    </ul>
+  </div>
+</div>
+`
+    },
+    {
+      id: 'cross-framework-mapping',
+      section: 'SYNTHESIS & DRILLS',
+      title: 'One engagement, many frameworks',
+      sub: 'Where the four regimes overlap, where PCI diverges, and where DORA draws the categorical line no pentest can cross.',
+      content: `
+<p>Line the four frameworks up by evidence philosophy and their differences get memorable: <strong>PCI DSS</strong> prescribes technical requirements at a fixed cadence, validated contractually through QSAs; <strong>ISO 27001</strong> certifies a management system and samples control existence; <strong>NIS2</strong> imposes risk-based duties enforced by national supervisors with real audit powers; <strong>DORA</strong> is the EU's most prescriptive testing regime and adds a specific instrument — TLPT — no other engagement can replace. Multi-framework consulting means knowing which parts of your work can be written once and routed everywhere, and which parts are framework-property forever.</p>
+
+<div class="section-head">THE MAP AT A GLANCE</div>
+<table>
+  <thead><tr><th></th><th>PCI DSS v4.x</th><th>ISO 27001</th><th>NIS2</th><th>DORA</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Testing driver</strong></td><td>numbered requirements (11.4)</td><td>entity's own risk cycle</td><td>Art 21(2)(f) + IR 2024/2690</td><td>Art 24–26 programme + TLPT</td></tr>
+    <tr><td><strong>Frequency</strong></td><td>fixed cadences</td><td>none mandated</td><td>policy-based, trigger-driven</td><td>yearly (CIFs), TLPT every 3 years</td></tr>
+    <tr><td><strong>Who tests</strong></td><td>qualified + organizationally independent</td><td>whoever the entity chooses (A.5.35 rewards independence)</td><td>"qualified auditor" (national reading)</td><td>Art 27 register-grade providers for TLPT</td></tr>
+    <tr><td><strong>Evidence artifact</strong></td><td>QSA workpapers → ROC</td><td>SoA-routed, feeds 9.2/9.3/10.1</td><td>supervisor's Art 32 file</td><td>attestation + findings summary</td></tr>
+    <tr><td><strong>Enforcement</strong></td><td>acquirers / payment brands</td><td>certificate suspension</td><td>fines + management liability</td><td>supervisory powers, up to Art 50+</td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">WHERE ONE ENGAGEMENT FEEDS MANY</div>
+<p>NIS2 and ISO overlap heavily: both are risk-based, both want effectiveness evidence and corrective loops. An engagement scoped around the client's ISMS boundary with findings mapped to <em>both</em> Annex A controls and NIS2 Art 21(2) items, plus a dated remediation trail, satisfies the evidence grammar of both at once. PCI joins the party when the CDE sits inside the tested scope and the report carries the 11.4.1 methodology, independence, and 11.4.4 disposition structure. The craft is: <strong>one test execution, per-framework evidence annexes</strong> — never four separate pentests, but also never one lazy PDF claimed to cover everything.</p>
+
+<div class="callout warn">
+  <div class="c-label">WHERE PCI DIVERGES</div>
+  PCI's world is bounded by the CDE — and scope there grows through <em>connectivity</em>, not just data flows. Its cadences are fixed rather than risk-argued, its company programs (ASV, QSA) are separate evidence rails, and its consumers want requirement numbers, not risk statements. A merged engagement still needs a PCI-specific annex: CDE-anchored scope statement, 11.4.1 methodology detail, requirement-tagged findings, retest results. The risk language that wins NIS2 and ISO audits does nothing for a QSA by itself.
+</div>
+
+<div class="callout">
+  <div class="c-label">WHERE DORA IS CATEGORICAL</div>
+  TLPT is the line: authority-identified entities on a three-year clock, TIBER-EU methodology, live production, unaware blue team, regulator attestation. No standard engagement substitutes for it — and pretending otherwise is how consultants burn financial-sector clients. But DORA's <em>basic layer</em> (Art 24 yearly tests on CIF systems, Art 25 vulnerability work and pentests) does overlap with NIS2/ISO and can ride the same multi-framework engagement. Remember the timeline from module 1: DORA applied from 17 January 2025, so the first three-year TLPT cycles are now in motion — the attestation rules are not hypothetical anymore.
+</div>
+
+<div class="section-head">MULTI-FRAMEWORK SCOPING PLAYBOOK</div>
+<ol>
+  <li>Collect the boundary documents first: CDE definition, ISMS scope + SoA, critical or important functions list. Scope = their union within the client's risk appetite.</li>
+  <li>Write one test plan against that union; derive per-framework annexes for the findings (requirement tags, Annex A tags, Art 21(2) tags).</li>
+  <li>Align timing to the consumers: the ROC window, the ISO surveillance cycle, the national supervisory cadence, the TLPT clock — retest before the earliest deadline, not after the latest.</li>
+  <li>State in the contract which frameworks this engagement does <em>not</em> satisfy (ASV scans, TLPT, certification audits) — exclusions prevent the scope-fights later.</li>
+</ol>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "Four frameworks means four pentests — that's the whole security budget gone."</p>
+  <p><strong>You:</strong> "One engagement with framework-anchored scope and per-framework evidence annexes. What genuinely can't merge: ASV scans (registry company), TLPT (regulator-supervised instrument), and the certification audits themselves. The testing consolidates; the paperwork specializes."</p>
+  <p><strong>CISO:</strong> "Can't we just run the ISO-style report and submit it everywhere?"</p>
+  <p><strong>You:</strong> "Same testing, different grammar: the QSA needs requirement mapping and retest structure, the ISO auditor needs SoA routing through the management loop, the NIS2 supervisor needs article items and corrective dates, DORA needs the programme context. Write once, map per consumer — a single undifferentiated PDF satisfies nobody fully and generates follow-up questions from everyone."</p>
+</div>
+
+<p>Next: the friction points — CVSS disputes, scope fights, and the word "remediated" — and how experienced consultants navigate them without ceding technical ground.</p>
+`
+    },
+    {
+      id: 'tester-grc-friction',
+      section: 'SYNTHESIS & DRILLS',
+      title: 'Friction: CVSS, scope, "remediated"',
+      sub: 'The four predictable disputes between testers and GRC teams — and the professional resolution path for each.',
+      content: `
+<p>Tester-versus-GRC friction is not random; it comes in four recurring shapes. Each has a resolution pattern that keeps you credible without ceding technical ground, because the pattern moves the dispute from opinions to artifacts.</p>
+
+<div class="section-head">THE CVSS FIGHT</div>
+<p>The disagreement: your CVSS 9.8 lands as "critical, fix in days" while the asset owner says nothing can reach that host. Both are right about different things. CVSS base scores measure the flaw <em>in isolation</em>; risk is asset + threat + control context — which is the GRC side's own domain. The resolution: keep the base score immutable as a technical fact, recompute the <strong>environmental score</strong> with their controls as inputs, and tie remediation SLAs to the resulting risk rating, not the raw base. What you never do: negotiate the base score down until the finding disappears — that is how reports become fiction, and fiction fails audits.</p>
+
+<div class="section-head">SCOPE FIGHTS</div>
+<p>"Just test the app" collides with "the CDE is defined by connectivity", "the ISMS scope excludes that subsidiary", "that's a critical function". Scope is a <em>framework artifact</em>, not a preference. The resolution: a scope document signed before testing, written in the boundary language of each applicable framework (CDE, ISMS scope, CIFs), with mid-engagement additions handled through written change control. Every scope dispute you can resolve by pointing at a signed page is one you don't spend credibility arguing.</p>
+
+<div class="section-head">WHAT COUNTS AS "REMEDIATED"</div>
+<p>The classic triple mismatch: the client says "patched", you say "unverified", the auditor says "show me". Resolution: define remediation states in the report itself — <span class="tag green">FIXED — VERIFIED</span> (retested), <span class="tag amber">FIXED — UNVERIFIED</span> (claimed, no retest), <span class="tag blue">MITIGATED</span> (compensating control, with evidence and owner), <span class="tag red">ACCEPTED</span> (named owner, date, criteria) — and hold the retest window. The frameworks back you on this: PCI demands corrections to pentest findings (11.4.4), NIS2 requires corrective measures "without undue delay" (Art 21(4)), DORA requires remediation policies for all revealed issues (Art 24(5)), ISO routes it all through clause 10. The vocabulary is load-bearing because the audit trail reads it.</p>
+
+<div class="section-head">EXPLOITABILITY vs THEORETICAL RISK</div>
+<p>"Nobody chains those two issues in the wild." You chain them in four hours. The resolution: evidence beats assertion — demonstrate the chain, document it step by step, and let the client own the <em>likelihood judgment</em> (their risk framework, their call). Where you genuinely disagree, document the disagreement in the report rather than erasing it: a risk register with a dissenting note is honest governance; a report that only says what the client wanted is neither. That is also your professional liability position — your report is your record of what you actually found.</p>
+
+<div class="callout info">
+  <div class="c-label">CISO SAYS / YOU SAY</div>
+  <p><strong>CISO:</strong> "That 9.8 on the internal host is inflated — it's not exploitable from where an attacker would actually sit."</p>
+  <p><strong>You:</strong> "That's an environmental argument and it's legitimate — for the risk rating. The base score measures the flaw in isolation; your register should score the context. Recompute the environmental score with your segmentation as an input, hang the SLA on that. The one thing we shouldn't do is quietly edit the base score until the finding evaporates — auditors compare those."</p>
+  <p><strong>CISO:</strong> "We patched it the same week — can't you mark it remediated?"</p>
+  <p><strong>You:</strong> "Patched is claimed; remediated is verified. Book the retest and it becomes fixed-verified with a date — that's the state every framework wants to see. Until then the honest label is fixed-unverified, and 'same week' goes in the narrative as evidence of good process, not as the finding's status."</p>
+</div>
+
+<p>Next: the final page — every "CISO says X" claim from the course compressed into a claim-only drill deck you can practice without the material.</p>
+`
+    },
+    {
+      id: 'ciso-drill-deck',
+      section: 'SYNTHESIS & DRILLS',
+      title: 'The CISO drill deck',
+      sub: 'Every claim from the course, claim-only — cover the course, respond aloud, then check yourself against the module it came from.',
+      content: `
+<p>This is the course's executive summary — the compression of all twelve modules into the conversations that actually matter. The drill: <strong>read the claim, respond out loud as you would in the meeting, then check the module it came from.</strong> No answers are printed here by design; recall is the exercise. Export this page with the toolbar above and practice away from the material — each item's wording is fixed, so your ticked progress survives re-exports.</p>
+
+<div class="section-head">ORIENTATION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "Compliance-driven pentests are checkbox exercises — the real value is an unprompted red team exercise."</li>
+  <li><input type="checkbox"> CISO: "Our 2023 report should still count as evidence."</li>
+  <li><input type="checkbox"> CISO: "Your report says 'critical', but our risk register tracks risks to assets, not vulnerabilities — where does this go?"</li>
+  <li><input type="checkbox"> CISO: "We'll risk-accept everything this round, so severity wording doesn't matter."</li>
+</ul>
+
+<div class="section-head">PCI DSS</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "We just need the annual pentest letter for the acquirer — any pentest vendor will do."</li>
+  <li><input type="checkbox"> CISO: "Our pentest vendor needs to be PCI SSC certified, right?"</li>
+  <li><input type="checkbox"> CISO: "Our last vendor sent a nice PCI compliance certificate with the pentest — that's what we file."</li>
+  <li><input type="checkbox"> CISO: "Can't you just give the QSA your executive summary letter?"</li>
+</ul>
+
+<div class="section-head">ISO/IEC 27001</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "We're ISO 27001 certified and the auditor never asked for a pentest — so we don't need one."</li>
+  <li><input type="checkbox"> CISO: "You found twelve issues. Does that put our certificate at risk?"</li>
+  <li><input type="checkbox"> CISO: "We can't hand the ISO auditor a report full of criticals — it'll look terrible."</li>
+  <li><input type="checkbox"> CISO: "Our last surveillance audit passed with zero pentest evidence. Why change anything?"</li>
+</ul>
+
+<div class="section-head">NIS2</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "NIS2 requires an annual penetration test, doesn't it?"</li>
+  <li><input type="checkbox"> CISO: "We're not a bank or a power grid — NIS2 isn't about us."</li>
+  <li><input type="checkbox"> CISO: "The regulator can't just demand our pentest report — that's an internal document."</li>
+  <li><input type="checkbox"> CISO: "We self-assess our controls' effectiveness every year — that satisfies Article 21(2)(f)."</li>
+</ul>
+
+<div class="section-head">DORA</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "We'll make our annual pentest extra thorough this year and call it TLPT for the supervisor."</li>
+  <li><input type="checkbox"> CISO: "DORA means a pentest every year, correct?"</li>
+  <li><input type="checkbox"> CISO: "The TLPT report will land on my desk and go straight to the board, right?"</li>
+  <li><input type="checkbox"> CISO: "Why can't we reuse our TLPT findings as evidence for the ISO audit and the NIS2 supervisor?"</li>
+</ul>
+
+<div class="section-head">SYNTHESIS & FRICTION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> CISO: "Four frameworks means four pentests — that's the whole security budget gone."</li>
+  <li><input type="checkbox"> CISO: "Can't we just run the ISO-style report and submit it everywhere?"</li>
+  <li><input type="checkbox"> CISO: "That 9.8 on the internal host is inflated — it's not exploitable from where an attacker would actually sit."</li>
+  <li><input type="checkbox"> CISO: "We patched it the same week — can't you mark it remediated?"</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">HOW TO RUN THIS DECK</div>
+  One pass per day beats one heroic cram: pick a section, respond to every claim aloud, check the module, and re-tick only the items you answered completely — framework mechanics <em>and</em> the professional tone. When all 24 stay ticked for a week straight, you are ready for the meeting, not just the material.
+</div>
+`
+    }
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
