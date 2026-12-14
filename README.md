@@ -50,6 +50,7 @@ system and it should work. One `SKILL.md` + one README each, built on
 | [`skills/course-ripper`](skills/course-ripper/) | curriculum generator for the `skool` template — hand it a topic, a table of contents, or course material you own, get a paste-ready single-file course out. build order enforced: TOC approval gate first, master checklist written last |
 | [`skills/blog-helper`](skills/blog-helper/) | my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for |
 | [`skills/ttp-card-generator`](skills/ttp-card-generator/) | card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up; it classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card |
+| [`skills/paperco`](skills/paperco/) | fictional company website generator — cold / seeded / profile-driven; ships a fresh project dir with profile.json + one self-contained .html per page, forms fire real POSTs into the void and always show success |
 
 ## The course catalog
 

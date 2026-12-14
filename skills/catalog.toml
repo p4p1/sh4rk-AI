@@ -24,6 +24,11 @@ tagline = "card generator for any pentest TTP knowledge vault — hand it a tech
 tagline_web = "Card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up. Classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card."
 accent = "#5da38f"
 
+[paperco]
+tagline = "fictional company website generator — cold / seeded / profile-driven; ships a fresh project dir with profile.json + one self-contained .html per page, forms fire real POSTs into the void and always show success"
+tagline_web = "Fictional company website generator — feed it a name, an industry, or nothing at all. Ships a profile.json plus self-contained pages whose forms fire real POSTs into the void and always show success."
+accent = "#e8a87c"
+
 [blog-helper]
 tagline = "my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for"
 tagline_web = "Leo's blog post review agent — flags lines to redo, never rewrites. Preps the LinkedIn post + the Hacker News title on demand, with the scheduling reminders to match (Tue 8:00 / HN ~11:15). Interactive: only the part asked for."
