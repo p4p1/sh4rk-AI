@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>skool — course template</title>
+<!--
+  skool — single-file course template.
+
+  HOW TO SHIP A COURSE:
+    1. copy this file to whatever-name.html
+    2. generate a course as a `const COURSE = {...}` object (schema is
+       documented inside the demo modules themselves)
+    3. paste it between the COURSE-DATA:START / COURSE-DATA:END markers
+       below, REPLACING the demo block entirely
+    4. open the file. That's it. The engine never needs touching.
+
+  The engine handles: sidebar TOC (auto-grouped), page navigation,
+  progress tracking, localStorage session memory (current page, completed
+  pages, every checkbox), light/dark mode, per-course theme hot-swap,
+  deep links, and the checklist export toolbar (Markdown / HTML / .md
+  download) that appears automatically on any page holding a checklist.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --bg:       #0d1117;
+  --bg2:      #131920;
+  --bg3:      #1a2330;
+  --bg-hover: #1f2d3e;
+  --border:    #1f2d3d;
+  --text:      #c9d1d9;
+  --text-dim:  #6e7f8f;
+  --text-hi:   #e6edf3;
+  --accent:    #c9a84c;
+  --accent2:   #7d9fb5;
+  --danger:    #cc4444;
+  --success:   #3d8b5e;
+  --pre-fg:    #8bb7d4;
+  --btn-primary-fg: #000;
+  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg:       #f6f4ef;
+  --bg2:      #efece4;
+  --bg3:      #e6e2d7;
+  --bg-hover: #ddd8cb;
+  --border:    #d3cec1;
+  --text:      #33372e;
+  --text-dim:  #75796d;
+  --text-hi:   #1b1f16;
+  --accent:    #8a6d1f;
+  --accent2:   #4c6879;
+  --danger:    #b03a3a;
+  --success:   #2e7050;
+  --pre-fg:    #4c6879;
+  --btn-primary-fg: #fff;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* Layout */
+#app { display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+#sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#sidebar-header .label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .08em;
+  margin-bottom: 4px;
+}
+
+#sidebar-header h1 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.4;
+}
+
+#progress-bar-wrap {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#progress-bar-wrap .p-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+#progress-bar {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+#progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .4s ease;
+  width: 0%;
+}
+
+nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.nav-section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: .1em;
+  padding: 10px 18px 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  transition: background .15s, border-color .15s;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  user-select: none;
+}
+
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { border-left-color: var(--accent); background: var(--bg3); color: var(--text-hi); }
+.nav-item.done .nav-num { background: var(--success); color: #fff; }
+
+.nav-num {
+  font-family: var(--mono);
+  font-size: 9px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--border);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+
+.nav-item.active .nav-num { background: var(--accent); color: var(--btn-primary-fg); }
+
+.nav-title { line-height: 1.3; }
+
+#sidebar-footer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  padding: 6px 8px;
+  background: var(--bg3);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+
+.mini-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Main content */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  display: flex;
+  flex-direction: column;
+}
+
+#content-area {
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px 80px;
+}
+
+#content-area.anim { animation: fadein .18s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Module header */
+.module-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .06em;
+  margin-bottom: 10px;
+}
+
+.module-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-hi);
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.module-subtitle {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+  max-width: 600px;
+}
+
+/* Content elements */
+.section-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+  letter-spacing: .04em;
+  margin: 28px 0 12px;
+}
+
+p { margin-bottom: 14px; color: var(--text); font-size: 14px; max-width: 68ch; }
+
+.callout {
+  background: var(--bg3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 14px 16px;
+  margin: 18px 0;
+  font-size: 13.5px;
+  color: var(--text-hi);
+  line-height: 1.6;
+}
+
+.callout.warn { border-left-color: var(--danger); }
+.callout.info { border-left-color: var(--accent2); }
+.callout.tip  { border-left-color: var(--success); }
+
+.callout .c-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.callout.warn .c-label { color: var(--danger); }
+.callout.info .c-label { color: var(--accent2); }
+.callout.tip  .c-label { color: var(--success); }
+
+code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--accent);
+}
+
+pre {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--pre-fg);
+  overflow-x: auto;
+  margin: 14px 0;
+  line-height: 1.7;
+}
+
+pre code { background: none; border: none; padding: 0; color: inherit; }
+
+ul, ol { padding-left: 20px; margin-bottom: 14px; }
+li { margin-bottom: 6px; font-size: 14px; color: var(--text); }
+li strong { color: var(--text-hi); }
+
+/* Expandable */
+.expand-wrap { margin: 10px 0; }
+
+.expand-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 14px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--text);
+  user-select: none;
+  transition: background .15s;
+}
+
+.expand-trigger:hover { background: var(--bg-hover); }
+.expand-trigger .arrow { font-size: 10px; color: var(--text-dim); transition: transform .2s; }
+.expand-trigger.open .arrow { transform: rotate(90deg); }
+
+.expand-body {
+  display: none;
+  padding: 14px 16px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.expand-body p { font-size: 13.5px; }
+.expand-body.open { display: block; }
+
+/* Checklist */
+.checklist { list-style: none; padding: 0; }
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+
+/* Checklist export toolbar (auto-inserted by the engine) */
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin: 0 0 24px;
+  background: var(--bg3);
+  border: 1px dashed var(--accent);
+  border-radius: 4px;
+}
+
+.export-bar .export-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+
+.export-bar .export-stat {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Table */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+th { background: var(--bg3); color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .05em; font-weight: 500; padding: 8px 12px; text-align: left; border: 1px solid var(--border); }
+td { padding: 8px 12px; border: 1px solid var(--border); color: var(--text); vertical-align: top; }
+tr:nth-child(even) td { background: var(--bg2); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+}
+.tag.red   { color: var(--danger);  border-color: var(--danger); }
+.tag.amber { color: var(--accent);   border-color: var(--accent); }
+.tag.blue  { color: var(--accent2);  border-color: var(--accent2); }
+.tag.green { color: var(--success); border-color: var(--success); }
+
+/* Nav buttons */
+.nav-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.btn {
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text);
+  transition: background .15s, border-color .15s, filter .15s;
+}
+
+.btn:hover { background: var(--bg); border-color: var(--accent2); }
+.btn.primary { background: var(--accent); color: var(--btn-primary-fg); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 4px 10px; font-size: 11px; }
+#btn-complete { flex: 1; }
+#btn-complete.is-done { background: var(--success); border-color: var(--success); color: #fff; }
+#btn-complete.is-done:hover { filter: brightness(1.1); background: var(--success); border-color: var(--success); }
+
+/* Copy modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.modal .modal-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+#copy-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.modal-actions { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+
+.modal-hint {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  text-align: right;
+}
+
+/* Toast */
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .2s, transform .2s;
+  pointer-events: none;
+  z-index: 300;
+}
+
+#toast.show { opacity: 1; transform: none; }
+
+/* Mobile */
+#hamburger { display: none; }
+
+@media (max-width: 700px) {
+  #hamburger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 12px; left: 12px;
+    width: 36px; height: 36px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 100;
+    color: var(--text-hi);
+    font-size: 18px;
+  }
+  #sidebar { position: fixed; left: -270px; top: 0; height: 100%; z-index: 99; transition: left .2s ease; }
+  #sidebar.open { left: 0; }
+  #content-area { padding: 56px 18px 60px; }
+}
+</style>
+</head>
+<body>
+
+<button id="hamburger">☰</button>
+
+<div id="app">
+
+<aside id="sidebar">
+  <div id="sidebar-header">
+    <div class="label" id="sidebar-label">COURSE</div>
+    <h1 id="sidebar-title">skool</h1>
+  </div>
+  <div id="progress-bar-wrap">
+    <div class="p-label"><span>PROGRESS</span><span><span id="p-count">0 / 0</span> · <span id="p-pct">0%</span></span></div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button class="mini-btn" id="theme-toggle">☾ dark</button>
+    <button class="mini-btn" id="reset-btn">⟲ reset</button>
+  </div>
+</aside>
+
+<main id="main">
+  <div id="content-area"></div>
+</main>
+
+</div>
+
+<div id="copy-modal" class="modal-overlay" hidden>
+  <div class="modal">
+    <div class="modal-title" id="copy-title">Copy</div>
+    <textarea id="copy-textarea" readonly spellcheck="false"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="copy-retry">Copy</button>
+      <button class="btn primary" id="copy-close">Close</button>
+    </div>
+    <p class="modal-hint">select all: ctrl/cmd + a — copy: ctrl/cmd + c</p>
+  </div>
+</div>
+
+<!-- ================================================================
+     COURSE-DATA:START
+     This is the ONLY block a course author (human or AI) ever edits.
+     Replace everything between COURSE-DATA:START and COURSE-DATA:END
+     with the generated course. The engine below expects nothing else.
+
+     COURSE = {
+       id:     'slug',              // storage key + export filenames
+       label:  'EYEBROW',           // small label above sidebar title
+       title:  'Course Title',
+       theme:  {                    // optional, hot-swaps the palette
+         accent:  '#hex',           // primary  (buttons, nav, TOC numbers)
+         accent2: '#hex',           // secondary (info callouts, tags)
+         dark:   { accent:  '#hex', accent2: '#hex' },  // optional per-mode
+         light:  { accent:  '#hex', accent2: '#hex' }   // optional overrides
+       },
+       modules: [
+         {
+           id:      'slug',         // unique, hash-friendly (used in URL #hash)
+           section: 'GROUP LABEL',  // TOC group; consecutive same labels group
+                                    // together; omit for a plain 'CONTENT' group
+           title:   'Page Title',
+           sub:     'one-line description',        // optional
+           eyebrow: 'MODULE 00 / CUSTOM',          // optional, auto-generated
+                                                    // from index + section if omitted
+           content: `raw HTML string`              // supported classes:
+                                                    //   section-head, callout
+                                                    //   (+warn/info/tip), pre, code,
+                                                    //   table, ul/ol, tag, expand-wrap,
+                                                    //   ul.checklist (checkbox li
+                                                    //   items -> auto export toolbar)
+         }
+       ]
+     }
+
+     Rules of thumb:
+       - ids unique per module, or they get auto-suffixed
+       - checkbox state is remembered by item TEXT (djb2 hash), so lists can
+         be reordered without losing state; editing the text resets that item
+       - every ul.checklist page gets: Copy Markdown / Copy HTML /
+         Download .md buttons. Group items under a div.section-head to get
+         '## Group' headings in the export.
+       - a page can be pure checklist (the classic final page) or a mix
+       - module content is trusted HTML in a JS template literal: keep
+         literal '</' + 'script' sequences out of it
+     ================================================================ -->
+<script>
+const COURSE = {
+  id: 'linux-installation',
+  label: 'COURS EN FRANÇAIS',
+  title: 'Linux — Installation & Configuration',
+  theme: {
+    // Deep Tux blue, picked by the author. accent2 = terminal sage green.
+    accent:  '#04458F',
+    accent2: '#7db59a',
+    light: {
+      accent:  '#0b5cb8',
+      accent2: '#5e8a6e'
+    }
+  },
+  modules: [
+    {
+      id: 'linux-bases',
+      section: 'COMPRENDRE LINUX',
+      title: "Qu'est-ce que Linux ?",
+      sub: 'Le noyau, la famille Unix, et pourquoi tout ça est gratuit.',
+      content: `
+<p>Linux est un <strong>système d'exploitation de la famille Unix</strong> — la même famille que macOS, qui est lui aussi construit sur une base Unix (Darwin/BSD). Concrètement, quand on dit « Linux », on parle le plus souvent d'une <em>distribution</em> : le noyau Linux, plus tous les outils autour (le shell, les utilitaires GNU, le serveur graphique, les applications). C'est pour ça qu'on croise aussi le nom <strong>GNU/Linux</strong> : le noyau d'un côté, les outils du projet GNU de l'autre.</p>
+
+<div class="section-head">Le noyau, et le reste</div>
+<p>Le <strong>noyau</strong> (kernel) est la pièce qui parle au matériel : processeur, mémoire, disques, carte Wi-Fi, batterie. Tout le reste — ton terminal, ton gestionnaire de fichiers, ton navigateur — tourne <em>par-dessus</em> lui. Une distribution, c'est le noyau plus un ensemble cohérent de programmes, empaqueté et maintenu par une communauté ou une entreprise.</p>
+
+<div class="callout info">
+  <div class="c-label">À RETENIR</div>
+  Linux = le noyau. GNU/Linux ou « une distribution » = le système complet que tu installes. Le noyau seul ne te donne pas un bureau ni un terminal — il fait tourner tout ça.
+</div>
+
+<div class="section-head">Open source et gratuit</div>
+<p>Linux est <strong>open source</strong> : le code source est public, examinable et modifiable par quiconque, sous licence libre (GPL). Il est <strong>gratuit</strong> à installer et à utiliser, sur autant de machines que tu veux. C'est ce modèle qui a permis l'écosystème énorme qu'on connaît : des centaines de distributions, des milliers de paquets maintenues par des communautés, et des géants (serveurs, Android, cloud) construits dessus.</p>
+<p>Gratuit ne veut pas dire sans règles : la licence impose que le code reste libre quand il est redistribué. Et « gratuit » ne veut pas dire « sans support » — les grandes distributions ont des communautés et de la documentation sérieuses.</p>
+
+<div class="callout tip">
+  <div class="c-label">POUR ALLER PLUS LOIN</div>
+  La page Wikipédia du noyau est une bonne première lecture : <a href="https://en.wikipedia.org/wiki/Linux_kernel">en.wikipedia.org/wiki/Linux_kernel</a>.
+</div>
+`
+    },
+    {
+      id: 'distributions',
+      section: 'COMPRENDRE LINUX',
+      title: 'Les distributions',
+      sub: 'Rolling ou fixed ? Debian, Arch, Ubuntu, Kali… et laquelle pour toi.',
+      content: `
+<p>Linux est décomposé en <strong>distributions</strong> : le même noyau, mais des choix différents de paquets, d'outils et de rythme de mise à jour. Les distributions se séparent en deux grands groupes, définis par leur façon de livrer les mises à jour.</p>
+
+<div class="section-head">Rolling vs fixed</div>
+<ul>
+  <li><strong>Rolling release</strong> — mise à jour <em>continuelle</em> : tu reçois les dernières versions des logiciels dès leur sortie, sans attendre une grande release. Contrepartie : une mise à jour peut casser une dépendance ; il faut suivre un minimum l'actualité de ta distro.</li>
+  <li><strong>Fixed release</strong> — des versions datées (ex : tous les 6 mois ou tous les 2 ans), testées ensemble, avec les dépendances maintenues cohérentes entre elles. Moins de fraîcheur, beaucoup moins de surprises.</li>
+</ul>
+
+<div class="section-head">Le paysage (décembre 2026)</div>
+<table>
+  <thead><tr><th>Groupe</th><th>Distribution</th><th>État</th><th>Site</th></tr></thead>
+  <tbody>
+    <tr><td>Fixed</td><td>Debian</td><td>13 « trixie », stable — réputée la plus solide</td><td><a href="https://www.debian.org/">debian.org</a></td></tr>
+    <tr><td>Fixed</td><td>Fedora</td><td>45 (nov. 2026), ~2 sorties/an</td><td><a href="https://fedoraproject.org/">fedoraproject.org</a></td></tr>
+    <tr><td>Fixed</td><td>Ubuntu</td><td>26.04 LTS, support 5 ans</td><td><a href="https://ubuntu.com/">ubuntu.com</a></td></tr>
+    <tr><td>Rolling</td><td>Arch</td><td>rolling, documentation wiki de référence</td><td><a href="https://archlinux.org/">archlinux.org</a></td></tr>
+    <tr><td>Rolling</td><td>Void</td><td>rolling, légère, init alternative (runit)</td><td><a href="https://voidlinux.org/">voidlinux.org</a></td></tr>
+    <tr><td>Spécialisées</td><td>Kali</td><td>orientée pentest / sécurité offensive</td><td><a href="https://www.kali.org/">kali.org</a></td></tr>
+    <tr><td>Spécialisées</td><td>Tails</td><td>live orientée anonymat (Tor), ne stocke rien</td><td><a href="https://tails.boum.org/">tails.boum.org</a></td></tr>
+    <tr><td>Spécialisées</td><td>Parrot</td><td>sécurité + vie privée, plus légère que Kali</td><td><a href="https://parrotsec.org/">parrotsec.org</a></td></tr>
+  </tbody>
+</table>
+
+<div class="callout tip">
+  <div class="c-label">PAR OÙ COMMENCER</div>
+  Pour apprendre : une fixed (Ubuntu LTS ou Debian). Pour bidouiller et comprendre de l'intérieur : Arch et son wiki. Les spécialisées (Kali &amp; co) sont des outils de travail — pas des OS pour débuter.
+</div>
+`
+    },
+    {
+      id: 'window-managers',
+      section: 'COMPRENDRE LINUX',
+      title: 'Les managers de fenêtre',
+      sub: 'Floating ou tiling — les deux familles, avec les captures du cours.',
+      content: `
+<p>Le <strong>manager de fenêtre</strong> est une pièce essentielle de l'OS : c'est lui qui permet à un utilisateur d'interagir avec les différents programmes — positionner les fenêtres, les redimensionner, passer de l'une à l'autre. On le classe en deux grandes catégories.</p>
+
+<div class="section-head">Floating — le classique</div>
+<p>Les fenêtres s'affichent <em>les unes sur les autres</em>, librement : tu les déplaces et les redimensionnes à la souris. C'est ce dont tu as l'habitude — bureau type Windows/macOS. C'est ce que GNOME, KDE, XFCE ou MATE proposent.</p>
+
+<div class="section-head">Tiling — le pavé</div>
+<p>Les fenêtres s'ajustent <em>automatiquement</em> : elles se partagent l'écran en pavés (tiles), et leur place/orientation changent quand une nouvelle fenêtre apparaît. Zéro manipulation à la souris, tout au clavier. Une fois dompté, c'est redoutablement efficace — au prix d'une période d'adaptation.</p>
+
+<img style="max-width:46%;border:1px solid var(--border);border-radius:4px;margin:10px;vertical-align:top;" src="images/wm-floating.png" alt="Image 1 — bureau en floating window manager (Ubuntu, fenêtres superposées)" loading="lazy">
+<img style="max-width:46%;border:1px solid var(--border);border-radius:4px;margin:10px;vertical-align:top;" src="images/wm-tiling.png" alt="Image 2 — bureau en tiling window manager (fenêtres pavées)" loading="lazy">
+
+<div class="section-head">Liens vers les managers connus</div>
+<table>
+  <thead><tr><th>Famille</th><th>WM</th><th>Notes</th><th>Site</th></tr></thead>
+  <tbody>
+    <tr><td>Floating</td><td>GNOME</td><td>le bureau d'Ubuntu ; v50/51 en 2026</td><td><a href="https://www.gnome.org/">gnome.org</a></td></tr>
+    <tr><td>Floating</td><td>KDE Plasma</td><td>très complet, personnalisable ; v6.8</td><td><a href="https://kde.org/">kde.org</a></td></tr>
+    <tr><td>Floating</td><td>XFCE</td><td>léger, classique</td><td><a href="https://www.xfce.org/">xfce.org</a></td></tr>
+    <tr><td>Floating</td><td>MATE</td><td>continuateur de GNOME 2</td><td><a href="https://mate-desktop.org/">mate-desktop.org</a></td></tr>
+    <tr><td>Tiling</td><td>i3</td><td>la porte d'entrée du tiling</td><td><a href="https://i3wm.org/">i3wm.org</a></td></tr>
+    <tr><td>Tiling</td><td>dwm</td><td>minimaliste (suckless), ~2000 lignes</td><td><a href="https://dwm.suckless.org/">dwm.suckless.org</a></td></tr>
+    <tr><td>Tiling</td><td>bspwm</td><td>tiling par arbres binaires, piloté en IPC</td><td><a href="https://github.com/baskerville/bspwm">github.com/baskerville/bspwm</a></td></tr>
+  </tbody>
+</table>
+
+<div class="callout info">
+  <div class="c-label">À NOTER</div>
+  GNOME/KDE sont en réalité des environnements complets (bureau + apps), pas juste des WM — mais pour ce cours, la distinction peut attendre. Ce qui compte : floating = souris, tiling = clavier.
+</div>
+`
+    },
+    {
+      id: 'package-managers',
+      section: 'COMPRENDRE LINUX',
+      title: 'Le manager de paquets',
+      sub: "L'« App Store » de ta distribution — en CLI la plupart du temps.",
+      content: `
+<p>Le <strong>manager de paquets</strong> est le logiciel qui installe, met à jour et supprime les applications — dans le même esprit qu'un App Store, sauf que le « store » est le dépôt de ta distribution et que l'interface principale est souvent la ligne de commande. Il existe deux versions : les gestionnaires <strong>graphiques</strong> (GNOME Software, Discover…) et les gestionnaires <strong>CLI</strong> — le point commun entre toutes les distributions.</p>
+
+<div class="section-head">Un par famille de distro</div>
+<p>Chaque distribution utilise son propre gestionnaire. Les trois que tu rencontreras partout :</p>
+<table>
+  <thead><tr><th>Gestionnaire</th><th>Distributions</th><th>Installer</th><th>Doc</th></tr></thead>
+  <tbody>
+    <tr><td>APT</td><td>Debian, Ubuntu et dérivées</td><td><code>apt install [paquet]</code></td><td><a href="https://en.wikipedia.org/wiki/APT_(software)">Wikipedia — APT</a></td></tr>
+    <tr><td>DNF</td><td>Fedora, RHEL et dérivées</td><td><code>dnf install [paquet]</code></td><td><a href="https://en.wikipedia.org/wiki/DNF_(software)">Wikipedia — DNF</a></td></tr>
+    <tr><td>PACMAN</td><td>Arch et dérivées</td><td><code>pacman -S [paquet]</code></td><td><a href="https://wiki.archlinux.org/title/Pacman">Arch Wiki — Pacman</a></td></tr>
+  </tbody>
+</table>
+
+<div class="callout info">
+  <div class="c-label">LE CAS DNF</div>
+  DNF a été réécrit : <strong>dnf5</strong> (en C++) équipe Fedora depuis la version 41. Les commandes usuelles restent les mêmes — <code>dnf install</code>, <code>dnf update</code> — la réécriture est surtout visible dans la vitesse.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">RÈGLE SIMPLE</div>
+  Le gestionnaire de paquets de ta distro est la bonne façon d'installer un logiciel. Un paquet existe dans les dépôts ? Installe-le comme ça — c'est maintenu, signé et mis à jour avec le système. Les installateurs téléchargés sur des sites, c'est le recours, pas la norme.
+</div>
+`
+    },
+    {
+      id: 'architecture',
+      section: 'COMPRENDRE LINUX',
+      title: "L'arborescence",
+      sub: 'ls / — un répertoire par rôle, et tout est fichier.',
+      content: `
+<p>L'architecture de Linux est représentée par une <strong>arborescence</strong> : le système entier part de la racine <code>/</code>, et chaque répertoire de premier niveau a un rôle précis. Certaines interfaces matérielles (batterie, lecteur USB, carte Wi-Fi…) y apparaissent même <em>comme des fichiers</em> — tu peux les voir en exécutant <code>ls /</code> dans ton terminal :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/arch-ls-root.png" alt="Sortie de la commande ls / dans un terminal" loading="lazy">
+
+<div class="section-head">Les répertoires à connaître</div>
+<table>
+  <thead><tr><th>Répertoire</th><th>Rôle</th></tr></thead>
+  <tbody>
+    <tr><td><code>/bin</code></td><td>les binaires (commandes) de base du système</td></tr>
+    <tr><td><code>/etc</code></td><td>les fichiers de configuration des services et du système</td></tr>
+    <tr><td><code>/home</code></td><td>les dossiers personnels des utilisateurs</td></tr>
+    <tr><td><code>/root</code></td><td>le dossier de l'administrateur (root)</td></tr>
+    <tr><td><code>/lib</code></td><td>les bibliothèques installées sur la machine</td></tr>
+    <tr><td><code>/sys</code></td><td>les adaptateurs et composants (vue du noyau)</td></tr>
+    <tr><td><code>/tmp</code></td><td>les fichiers temporaires (vidé au redémarrage)</td></tr>
+  </tbody>
+</table>
+
+<p>La capture montre aussi <code>/dev</code> (les périphériques), <code>/usr</code> (la majorité des programmes installés), <code>/var</code> (données variables : logs, spools) et <code>/boot</code> (le noyau et le chargeur d'amorçage) — tu les exploreras naturellement en pratiquant.</p>
+
+<div class="callout">
+  <div class="c-label">TOUT EST FICHIER</div>
+  Sous Linux, un disque dans <code>/dev</code>, la température du CPU dans <code>/sys</code> et ta config dans <code>/etc</code> se lisent avec les mêmes outils (<code>cat</code>, <code>ls</code>…). Cette uniformité est la grande idée d'Unix — elle rend le système scriptable de bout en bout.
+</div>
+
+<div class="section-head">Ressources utiles</div>
+<ul>
+  <li><a href="https://tldp.org/LDP/intro-linux/html/sect_03_01.html">TLDP — Introduction to Linux, §3.1</a> (l'arborescence en détail)</li>
+  <li><a href="https://en.wikipedia.org/wiki/Linux_kernel">Wikipedia — le noyau Linux</a></li>
+  <li><a href="https://www.youtube.com/watch?v=XypZGzWOO-U">Vidéo — le fonctionnement de Linux</a></li>
+</ul>
+`
+    },
+    {
+      id: 'preparer-installation',
+      section: 'INSTALLATION',
+      title: "Préparer l'installation",
+      sub: 'Deux chemins : machine virtuelle pour apprendre, machine physique pour de vrai.',
+      content: `
+<p>Passons à l'installation d'un OS sur ta machine. Il y a <strong>deux chemins</strong>, et le matériel à réunir dépend duquel tu choisis.</p>
+
+<div class="section-head">Les deux chemins</div>
+<table>
+  <thead><tr><th></th><th>Machine virtuelle</th><th>Machine physique</th></tr></thead>
+  <tbody>
+    <tr><td>Virtualiseur</td><td>VirtualBox (ou équivalent)</td><td>—</td></tr>
+    <tr><td>Support</td><td>ISO d'installation (fichier)</td><td>Clef USB + ISO d'installation</td></tr>
+    <tr><td>Outil de gravure</td><td>—</td><td>Etcher</td></tr>
+    <tr><td>Accès</td><td>—</td><td>Accès physique à la machine + accès au BIOS</td></tr>
+    <tr><td>Autre</td><td>Du temps</td><td>Du temps</td></tr>
+  </tbody>
+</table>
+
+<div class="callout tip">
+  <div class="c-label">PAR OÙ COMMENCER</div>
+  La VM est le chemin recommandé pour découvrir : rien n'engage le disque réel, on snapshotte, on détruit, on recommence. La machine physique viendra quand tu voudras le système « pour de vrai » — le processus d'installation lui-même est identique.
+</div>
+
+<div class="section-head">Les outils</div>
+<ul>
+  <li><strong>VirtualBox</strong> — le virtualiseur gratuit d'Oracle (7.2.x actuellement) : <a href="https://www.virtualbox.org/">virtualbox.org</a></li>
+  <li><strong>Etcher</strong> — graveur d'ISO vers clef USB, interface en trois clics (v2.1.x, ex-« balenaEtcher ») : <a href="https://etcher.io/">etcher.io</a></li>
+  <li><strong>Une ISO</strong> — l'image d'installation de ta distribution, ex. : <a href="https://ubuntu.com/download/desktop">ubuntu.com/download/desktop</a></li>
+  <li><strong>Le BIOS</strong> — le firmware de démarrage de la machine physique, à connaître un minimum : <a href="https://en.wikipedia.org/wiki/BIOS">Wikipedia — BIOS</a></li>
+</ul>
+
+<div class="callout warn">
+  <div class="c-label">ATTENTION</div>
+  Sur machine physique, l'installation d'un OS <strong>efface le disque</strong> de destination. Sauvegarde avant, et vérifie deux fois le disque choisi dans l'installeur. En VM, le même réflexe s'applique au disque virtuel si tu réutilises une VM.
+</div>
+`
+    },
+    {
+      id: 'installer-machine-physique',
+      section: 'INSTALLATION',
+      title: 'Machine physique — la clef USB',
+      sub: 'Etcher en trois clics, puis démarrer dessus depuis le BIOS.',
+      content: `
+<p>Pour installer sur la <strong>machine physique</strong>, il faut d'abord installer <a href="https://etcher.io/">Etcher</a> et télécharger le fichier <code>.iso</code> de ta distribution. Ensuite : brancher la clef USB sur la machine et lancer Etcher.</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/etcher-flash.png" alt="balenaEtcher — sélection du fichier ISO, de la clef USB et bouton Flash" loading="lazy">
+
+<div class="section-head">Les trois étapes</div>
+<ol>
+  <li><strong>Sélectionner le fichier <code>.iso</code></strong> — l'image d'installation téléchargée.</li>
+  <li><strong>Sélectionner la clef USB</strong> — et là, attention : bien vérifier que c'est <em>la bonne</em> clef (taille et nom), parce que…</li>
+  <li><strong>Cliquer sur « Flash ! »</strong> — …la clef est <strong>entièrement effacée</strong> pendant la gravure. Si tu as mis la mauvaise, tu le regretteras.</li>
+</ol>
+
+<div class="callout warn">
+  <div class="c-label">LA RÈGLE DES TROIS VÉRIFICATIONS</div>
+  Taille de la clef, nom de la clef, contenu de la clef — vérifie les trois avant de cliquer sur Flash. Une clef effacée se récupère, des photos de famille non.
+</div>
+
+<div class="section-head">Booter sur la clef</div>
+<p>Une fois la clef flashée, <strong>redémarre la machine</strong> et entre dans le <strong>BIOS</strong> (la touche magique au démarrage — <code>F2</code>, <code>Suppr</code>, <code>F12</code>… selon la marque) pour mettre la clef USB <em>en premier dans l'ordre de démarrage</em>. Après le boot sur la clef, suis les étapes d'installation — voir le module <a href="#processus-installation">L'installeur</a>.</p>
+
+<div class="callout info">
+  <div class="c-label">NOTE DE VERSION</div>
+  Les captures de ce cours montrent « balenaEtcher » — l'outil s'appelle aujourd'hui simplement <strong>Etcher</strong> (v2.1.x), relooké mais identique dans l'usage : fichier, clef, Flash.
+</div>
+`
+    },
+    {
+      id: 'installer-machine-virtuelle',
+      section: 'INSTALLATION',
+      title: 'Machine virtuelle — VirtualBox de A à Z',
+      sub: 'Créer la VM, y attacher l\u2019ISO, la démarrer — le parcours complet en captures.',
+      content: `
+<p>Pour installer sur la <strong>machine virtuelle</strong>, munis-toi du fichier <code>.iso</code> et lance VirtualBox. Ce parcours utilise VirtualBox, mais libre à toi d'utiliser un autre virtualiseur — les concepts (créer, attacher une ISO, démarrer) sont les mêmes.</p>
+
+<div class="section-head">1. Créer la machine</div>
+<p>Au premier lancement de VirtualBox, tu vois cette page. Clique sur <strong>New</strong>, remplis le formulaire de la nouvelle machine (nom, type, version), puis clique sur <em>Next</em>. <strong>Ne modifie rien d'autre pour l'instant</strong> — next jusqu'à ce que la fenêtre se ferme.</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-welcome.png" alt="Écran d'accueil de VirtualBox avec le bouton New" loading="lazy">
+
+<div class="section-head">2. Lancer la machine</div>
+<p>Une nouvelle machine virtuelle doit apparaître dans VirtualBox avec le nom que tu lui as donné (sur l'exemple : « ubuntu »). Sélectionne-la puis clique sur <strong>Start</strong>.</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-vm-ready.png" alt="La VM ubuntu listée dans VirtualBox, bouton Start dans la barre d'outils" loading="lazy">
+
+<div class="section-head">3. Choisir l'ISO de démarrage</div>
+<p>Au premier démarrage, la machine est « vide » : VirtualBox te demande sur quel disque démarrer — c'est le moment de lui donner l'ISO.</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-disk-dialog.png" alt="Dialogue de sélection du disque optique virtuel de démarrage" loading="lazy">
+
+<p>Clique sur l'icône <strong>dossier +</strong> pour ajouter un ISO :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-medium-empty.png" alt="Sélecteur de média — aucun disque attaché, bouton Add" loading="lazy">
+
+<p>Puis navigue jusqu'à ton fichier <code>.iso</code> (dans <code>~/Downloads</code> sur l'exemple) et sélectionne-le :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-iso-picker.png" alt="Sélecteur de fichier — ubuntu-18.04.4-desktop-amd64.iso" loading="lazy">
+
+<p>L'ISO apparaît maintenant dans la liste — choisis-le et valide :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/virtualbox-medium-selected.png" alt="Sélecteur de média — l'ISO est sélectionné, bouton Choose" loading="lazy">
+
+<p>La machine redémarre sur l'ISO et l'installation commence — la suite au module <a href="#processus-installation">L'installeur</a>.</p>
+
+<div class="callout info">
+  <div class="c-label">NOTE SUR LES CAPTURES</div>
+  Les captures du cours montrent <code>ubuntu-18.04.4</code> (2018 — son support standard est terminé depuis 2023). Le parcours est <strong>exactement le même</strong> avec un ISO actuel comme le 26.04 LTS : seul le nom du fichier change.
+</div>
+`
+    },
+    {
+      id: 'processus-installation',
+      section: 'INSTALLATION',
+      title: "L'installeur",
+      sub: 'Le menu de boot de l\u2019ISO, et les étapes qui suivent.',
+      content: `
+<p>Après avoir booté sur ta clef (ou ton ISO en VM), tu arrives sur la <strong>page principale de l'ISO</strong>. Elle ressemble à ceci sur Ubuntu :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/ubuntu-boot-menu.png" alt="Menu de boot Ubuntu — Try Ubuntu without installing, Install Ubuntu, etc." loading="lazy">
+
+<div class="section-head">Try ou Install ?</div>
+<ul>
+  <li><strong>Install</strong> — lance l'installation sur le disque. Sélectionne l'onglet avec les <strong>flèches</strong>, appuie sur <code>Entrée</code>.</li>
+  <li><strong>Try</strong> — session « live » : l'OS tourne entièrement depuis le support, sans rien écrire sur le disque. Parfait pour tester du matériel ou jeter un œil avant de s'engager.</li>
+</ul>
+
+<div class="callout tip">
+  <div class="c-label">RÉFLEXE</div>
+  Sur du matériel inconnu, passe par <em>Try</em> d'abord : tu vérifies que le Wi-Fi, le son et l'écran marchent <em>avant</em> d'effacer quoi que ce soit.
+</div>
+
+<div class="section-head">Ensuite, suivre et patienter</div>
+<p>Une fois l'installeur lancé, <strong>suis le processus en suivant les directives à l'écran</strong> — langue, clavier, disque, utilisateur, mot de passe — puis <strong>patiente</strong> pendant la copie du système. Les étapes varient selon l'ISO et le système (l'installeur d'Ubuntu est guidé de bout en bout ; celui d'Arch est un terminal et un wiki). Dans tous les cas : ce qui se passe à l'écran suffit, il n'y a rien à inventer.</p>
+
+<div class="section-head">Ressources utiles</div>
+<ul>
+  <li><a href="https://www.wikihow.com/Install-Ubuntu-Linux">WikiHow — Install Ubuntu Linux</a> (pas à pas illustré)</li>
+  <li><a href="https://wiki.archlinux.org/title/Installation_guide">Arch Wiki — Installation guide</a> (l'installeur « à la main », pour comprendre)</li>
+  <li><a href="https://www.cnet.com/tech/computing/how-to-install-linux/">CNET — How to install Linux</a> (vue d'ensemble)</li>
+</ul>
+`
+    },
+    {
+      id: 'installer-paquets',
+      section: 'INSTALLATION',
+      title: 'Installer des paquets',
+      sub: 'apt install en pratique — le premier vrai pouvoir de ta nouvelle machine.',
+      content: `
+<p>Une fois le système installé, la première chose que tu voudras faire est d'installer des <strong>paquets</strong>. Pour ça, on utilise le package manager vu plus haut — ici <code>apt</code>, simple d'utilisation et présent sur tous les systèmes de type Debian.</p>
+
+<div class="section-head">La commande</div>
+<p>Il suffit d'écrire <code>apt install [nom]</code> dans ton terminal pour installer un paquet. Exemple vu dans le cours :</p>
+
+<pre>
+sudo apt install chromium-bsu
+</pre>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/apt-install.png" alt="Terminal — sudo apt install chromium-bsu et la résolution des dépendances" loading="lazy">
+
+<p>Le terminal affiche la <strong>résolution des dépendances</strong> (les paquets requis par celui demandé), puis télécharge et installe le tout. Le paquet de la capture, <code>chromium-bsu</code>, est un petit jeu d'arcade — choisi pour l'exemple parce qu'il illustre bien la mécanique : une commande, une flopée de dépendances résolues automatiquement.</p>
+
+<div class="callout tip">
+  <div class="c-label">SUDO</div>
+  Installer touche au système : il faut les droits root, d'où le <code>sudo</code> devant. <code>apt update</code> avant <code>apt install</code> rafraîchit la liste des paquets disponibles — bon réflexe si la machine vient d'être installée.
+</div>
+
+<div class="section-head">Si tu n'es pas sur Debian/Ubuntu</div>
+<table>
+  <thead><tr><th>Gestionnaire</th><th>Équivalent</th></tr></thead>
+  <tbody>
+    <tr><td>apt</td><td><code>sudo apt install [paquet]</code></td></tr>
+    <tr><td>dnf</td><td><code>sudo dnf install [paquet]</code></td></tr>
+    <tr><td>pacman</td><td><code>sudo pacman -S [paquet]</code></td></tr>
+  </tbody>
+</table>
+
+<p>Le principe est identique partout : une commande, le nom du paquet, les dépendances qui suivent. Si tu utilises un autre type de système, une recherche rapide « install package [ta distro] » te donnera la syntaxe exacte.</p>
+`
+    },
+    {
+      id: 'packages-utiles',
+      section: 'CONFIGURATION',
+      title: 'Les paquets à installer',
+      sub: 'La liste de départ du cours — outil par outil, et une commande pour tout.',
+      content: `
+<p>En fonction de l'environnement dans lequel tu veux travailler et des logiciels dont tu as besoin, il faut installer différents paquets. Voici la <strong>liste de départ du cours</strong>, groupée par rôle :</p>
+
+<div class="section-head">La liste, par rôle</div>
+<table>
+  <thead><tr><th>Rôle</th><th>Paquets</th></tr></thead>
+  <tbody>
+    <tr><td>Développement</td><td><code>git</code>, <code>build-essential</code>, <code>npm</code>, <code>python</code>, <code>php</code></td></tr>
+    <tr><td>Réseau &amp; sécurité</td><td><code>nmap</code>, <code>net-tools</code>, <code>openvpn</code>, <code>ssh</code></td></tr>
+    <tr><td>Web &amp; services</td><td><code>chromium</code>, <code>firefox</code>, <code>apache2</code>, <code>docker</code>, <code>curl</code></td></tr>
+    <tr><td>Quotidien &amp; système</td><td><code>vim</code>, <code>fish</code>, <code>gparted</code>, <code>exiftool</code>, <code>neofetch</code></td></tr>
+  </tbody>
+</table>
+
+<div class="section-head">Tout installer d'un coup</div>
+<pre>
+sudo apt install git ssh openvpn chromium firefox vim curl php build-essential \\
+  npm apache2 docker nmap net-tools python exiftool gparted neofetch fish
+</pre>
+
+<div class="callout info">
+  <div class="c-label">NEOFETCH EST ARCHIVÉ</div>
+  <code>neofetch</code> (l'outil d'affichage système esthétique) a été <strong>archivé par son auteur en avril 2024</strong> — le dépôt est en lecture seule. Son remplaçant actif est <strong>fastfetch</strong> : remplace simplement <code>neofetch</code> par <code>fastfetch</code> dans la commande ci-dessus.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">PAS UNE ORDONNANCE</div>
+  Cette liste est un point de départ, pas une obligation. Installe ce que ton usage réclame — <code>docker</code> et <code>apache2</code> ne servent à rien si tu ne fais pas de web. Chaque paquet inutile est de la surface à mettre à jour.
+</div>
+
+<div class="section-head">Quand la commande échoue</div>
+<p>Un nom de paquet qui n'existe pas arrête toute la commande <code>apt install</code>. Deux réflexes : chercher le nom exact avec <code>apt search [mot-clé]</code>, ou installer par petits groupes et garder les gros paquets (<code>docker</code>, <code>apache2</code>) pour un passage séparé.</p>
+`
+    },
+    {
+      id: 'fichiers-configuration',
+      section: 'CONFIGURATION',
+      title: 'Fichiers de configuration',
+      sub: '~/.config et les dotfiles — là où vivent tes réglages.',
+      content: `
+<p>Certains paquets installés sur la machine se configurent à partir de <strong>fichiers de configuration</strong>. Ces fichiers se trouvent le plus souvent dans deux endroits :</p>
+<ul>
+  <li><strong><code>~/.config/</code></strong> — le dossier standard des configurations utilisateur, un sous-dossier par programme ;</li>
+  <li><strong>ton home</strong>, en fichier caché au format <code>~/.[programme]rc</code> — la convention historique, dite « dotfiles ».</li>
+</ul>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/config-ls-dotconfig.png" alt="Terminal — ls ~/.config listant les dossiers de configuration des programmes installés" loading="lazy">
+
+<p>Sur cette capture, chaque dossier de <code>~/.config</code> correspond à un programme installé sur la machine — <code>balena-etcher-electron</code>, <code>google-chrome</code>, <code>neofetch</code>, <code>wireshark</code>… C'est le moyen le plus rapide de voir <em>ce qui est installé et configuré</em> sur une machine.</p>
+
+<div class="section-head">Modifier un fichier de config</div>
+<p>Tu peux modifier ces fichiers avec <strong>n'importe quel éditeur de texte</strong> — <code>vim</code>, <code>nano</code>, gedit, peu importe. L'exemple classique : <code>~/.bashrc</code>, le fichier de configuration du shell bash, lu à chaque ouverture de terminal :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/bashrc-editor.png" alt="Le fichier ~/.bashrc ouvert dans un éditeur de texte — aliases et fonction cd" loading="lazy">
+
+<div class="callout">
+  <div class="c-label">CONVENTION XDG</div>
+  La tendance moderne est <code>~/.config</code> (la spécification XDG) ; les vieux programmes restent sur les <code>~/.xxxrc</code>. En pratique tu vivras avec les deux — la capture du <code>.bashrc</code> en est la preuve.
+</div>
+
+<div class="callout tip">
+  <div class="c-label">SAUVEGARDE TES DOTFILES</div>
+  Un <code>.bashrc</code> bien réglé prend des années à mûrir. Une fois modifié, garde une copie (un gist, un dépôt git) — réinstaller une machine redevient un <code>git clone</code> au lieu d'une perte de mémoire.
+</div>
+`
+    },
+    {
+      id: 'scripts-bash',
+      section: 'CONFIGURATION',
+      title: 'Les scripts bash',
+      sub: "Automatiser le redondant — l'exemple : ton propre script d'installation.",
+      content: `
+<p>Un avantage conséquent d'utiliser Linux est son système de <strong>scripts de configuration et d'automatisation</strong>. Bash (« Bourne Again SHell ») est l'interface de commande de Linux — mais il sert aussi à créer des scripts qui automatisent les parties redondantes de l'administration de ta machine.</p>
+
+<div class="section-head">Le cas d'école : l'installation</div>
+<p>Le meilleur exemple : <strong>l'installation des paquets d'une nouvelle machine</strong>. Plutôt que retaper la liste du module précédent à chaque réinstall, on l'écrit une fois pour toutes dans un script :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/install-script.png" alt="Script bash d'installation — tableau de paquets, vérification root, boucle d'installation" loading="lazy">
+
+<p>La structure du script de la capture, en version courte :</p>
+
+<pre>
+#!/bin/bash
+# install.sh — installer les paquets d'une nouvelle machine
+
+packages=(git ssh openvpn chromium curl php npm python apache2 fish neofetch)
+
+if [ "$EUID" -ne 0 ]; then
+  echo "Please run as root"
+  exit 84
+fi
+
+for item in \${packages[@]}; do
+  echo -n "Installing $item -> "
+  apt install -y $item
+done
+</pre>
+
+<ul>
+  <li><code>#!/bin/bash</code> — le <em>shebang</em>, la première ligne qui dit quel interpréteur exécute le fichier ;</li>
+  <li><code>packages=(…)</code> — un tableau bash, la liste des paquets en une variable ;</li>
+  <li>le <em>test root</em> — l'installation exige sudo, le script vérifie <code>$EUID</code> et refuse sinon (le code de sortie 84 est la signature de l'auteur du cours) ;</li>
+  <li>la boucle <code>for</code> — installe chaque paquet l'un après l'autre.</li>
+</ul>
+
+<div class="section-head">Exécuter un script</div>
+<p>Un script bash est un fichier texte — pour l'exécuter, deux options :</p>
+<pre>
+chmod +x install.sh     # le rendre exécutable, une seule fois
+./install.sh            # puis le lancer
+
+# ou, sans chmod :
+bash install.sh
+</pre>
+
+<div class="callout tip">
+  <div class="c-label">COMMENCE PETIT</div>
+  Bien utilisé, bash t'automatise beaucoup : mises à jour, sauvegardes, installations. Commence par des scripts de dix lignes sur des actions que tu répètes vraiment — le script d'installation complet de l'auteur du cours (<a href="https://gist.github.com/p4p1/e40e6d298e347574b84650a537bf871f">sur son gist</a>) a commencé exactement comme ça.
+</div>
+
+<div class="section-head">Ressources utiles</div>
+<ul>
+  <li><a href="https://tldp.org/LDP/abs/abs-guide.pdf">TLDP — Advanced Bash-Scripting Guide</a> (le guide de référence, en PDF)</li>
+  <li><a href="https://misc.flogisoft.com/bash/tip_colors_and_formatting">Couleurs et formatage dans bash</a> (page conservée par l'Internet Archive — le site d'origine n'existe plus)</li>
+  <li><a href="https://gist.github.com/p4p1/e40e6d298e347574b84650a537bf871f">Le script d'installation complet de l'auteur</a></li>
+</ul>
+`
+    },
+    {
+      id: 'plusieurs-window-managers',
+      section: 'CUSTOMISATION',
+      title: 'Plusieurs managers de fenêtre',
+      sub: 'Installer i3, changer de session, et comprendre xsessions.',
+      content: `
+<p>La customisation commence ici : <strong>plusieurs window managers peuvent cohabiter</strong> sur la même machine, et tu choisis lequel lancer à chaque connexion.</p>
+
+<div class="section-head">Installer un nouveau WM</div>
+<p>Rien de plus simple : ton gestionnaire de paquets, suivi du nom du window manager. Exemple avec i3 :</p>
+
+<pre>
+sudo apt install i3
+</pre>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/apt-install-i3.png" alt="Terminal — sudo apt install i3 et la résolution des dépendances" loading="lazy">
+
+<div class="section-head">Changer de session</div>
+<p>Après l'installation du window manager, <strong>déconnecte-toi</strong> de ton compte. Sur l'écran de connexion, clique sur l'icône des window managers (la petite roue sur GDM) et choisis ta session :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/gdm-session.png" alt="Écran de connexion GDM — sélecteur de session : Ubuntu, Ubuntu on Xorg, etc." loading="lazy">
+
+<p>Reconnecte-toi : c'est le nouveau WM qui accueille le bureau. Déconnexion / reconnexion pour rebasculer quand tu veux — rien n'est définitif.</p>
+
+<div class="section-head">Ce qui se passe dessous</div>
+<p>Chaque session correspond à un fichier <code>.desktop</code> dans <code>/usr/share/xsessions/</code>. C'est inspectable depuis le terminal :</p>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/xsessions-ls.png" alt="Terminal — ls /usr/share/xsessions/ listant dwm.desktop et ubuntu.desktop" loading="lazy">
+
+<p>La capture montre <code>dwm.desktop</code> et <code>ubuntu.desktop</code> — deux sessions installées sur la même machine. Ouvrir un de ces fichiers au <code>cat</code> montre la ligne <code>Exec=</code> : la commande lancée quand tu choisis cette session.</p>
+
+<div class="callout info">
+  <div class="c-label">LE LIEN AVEC LE SCRIPT</div>
+  Le script d'installation du module précédent va jusqu'à <em>écrire</em> le fichier <code>dwm.desktop</code> dans <code>/usr/share/xsessions/</code> pour déclarer dwm comme session — c'est exactement ce que fait un gestionnaire de paquets, en automatique.
+</div>
+`
+    },
+    {
+      id: 'creer-son-theme',
+      section: 'CUSTOMISATION',
+      title: 'Créer son propre thème',
+      sub: 'Ton premier ricing : le prompt bash.',
+      content: `
+<p>Créer son propre thème — sa « config » — est un <strong>bon exercice</strong> : ça touche à beaucoup de notions, quel que soit le système. Peu importe l'éditeur de texte ou le window manager utilisé : il est toujours intéressant de modifier le thème des programmes qu'on utilise tous les jours.</p>
+
+<div class="section-head">L'exemple : le prompt bash</div>
+<p>Voici un exemple de <strong>prompt bash</strong> personnalisé — la ligne qui te demande une commande. Copie-colle ce code dans ton terminal pour le tester immédiatement :</p>
+
+<pre>
+export PS1="\\e[0;36m\\u\\e[0;35m [\\w] \\e[0m\\$?[$(tput sgr0)\\] -> "
+</pre>
+
+<img style="max-width:100%;border:1px solid var(--border);border-radius:4px;margin:10px 0;" src="images/ps1-prompt.png" alt="Terminal — le prompt coloré obtenu avec l'export PS1 du cours" loading="lazy">
+
+<p>Résultat : un prompt coloré qui affiche l'utilisateur, le dossier courant, et le code retour de la dernière commande. Lecture rapide des séquences :</p>
+<ul>
+  <li><code>\\e[0;36m</code> — passe la couleur en cyan (36) ; <code>\\e[0m</code> — retour au normal ;</li>
+  <li><code>\\u</code> — le nom d'utilisateur ; <code>\\w</code> — le dossier courant ;</li>
+  <li><code>\\$?</code> — le code retour de la commande précédente (0 = succès) ;</li>
+  <li><code>$(tput sgr0)</code> — la réinitialisation des attributs, façon portable.</li>
+</ul>
+
+<div class="callout">
+  <div class="c-label">TESTER AVANT D'ADOPTER</div>
+  <code>export PS1=…</code> dans le terminal ne dure que le temps de la session — ferme le terminal et l'ancien prompt revient. Pour l'adopter, ajoute la ligne dans <code>~/.bashrc</code> : elle sera relue à chaque ouverture de terminal. C'est le premier dotfile que tu « rices ».
+</div>
+
+<div class="callout tip">
+  <div class="c-label">LA COURBE</div>
+  Prompt bash → couleurs de ls → thème du terminal → config du WM → config complète versionnée sur git. Chaque étape apprend un mécanisme (variables, séquences d'échappement, dotfiles, dépôts). Les configs complètes de l'auteur du cours sont dans le module suivant.
+</div>
+`
+    },
+    {
+      id: 'exemples-et-ressources',
+      section: 'RÉFÉRENCES',
+      title: 'Exemples & ressources',
+      sub: 'Les configs d\u2019exemple de l\u2019auteur du cours, et tous les liens au même endroit.',
+      content: `
+<p>Dernière page de contenu : les exemples de configuration de l'auteur du cours, puis le rappel de tous les liens utiles — le carnet d'adresses du cours.</p>
+
+<div class="section-head">Exemples de config</div>
+<table>
+  <thead><tr><th>Type</th><th>Lien</th></tr></thead>
+  <tbody>
+    <tr><td>.bashrc coloré</td><td><a href="https://gist.github.com/marioBonales/1637696">gist — marioBonales/1637696</a></td></tr>
+    <tr><td>.bashrc de l'auteur</td><td><a href="https://gist.github.com/p4p1/3447d7aa3399dd2780a88bdbd545b5fb">gist — p4p1/3447d7a…</a></td></tr>
+    <tr><td>Script d'installation</td><td><a href="https://gist.github.com/p4p1/e40e6d298e347574b84650a537bf871f">gist — p4p1 (ubuntu_install.sh)</a></td></tr>
+    <tr><td>Config complète</td><td><a href="https://github.com/p4p1/Projects/tree/master/computer_config">p4p1/Projects — computer_config</a></td></tr>
+    <tr><td>Ricing (inspiration)</td><td><a href="https://github.com/LukeSmithxyz">Luke Smith (github)</a></td></tr>
+    <tr><td>Site de l'auteur</td><td><a href="https://p4p1.github.io/">p4p1.github.io</a></td></tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <div class="c-label">LIEN MORT</div>
+  Le cours original citait aussi un .bashrc de rickdaalhuizen90 — le gist a disparu (404 au moment du portage, décembre 2026). Remplacé ici par rien : les deux .bashrc ci-dessus suffisent.
+</div>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Toutes les distributions du cours
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Fixed — <a href="https://www.debian.org/">Debian</a> · <a href="https://fedoraproject.org/">Fedora</a> · <a href="https://ubuntu.com/">Ubuntu</a></li>
+      <li>Rolling — <a href="https://archlinux.org/">Arch</a> · <a href="https://voidlinux.org/">Void</a></li>
+      <li>Spécialisées — <a href="https://www.kali.org/">Kali</a> · <a href="https://tails.boum.org/">Tails</a> · <a href="https://parrotsec.org/">Parrot</a></li>
+    </ul>
+  </div>
+</div>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Tous les window managers du cours
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Floating — <a href="https://www.gnome.org/">GNOME</a> · <a href="https://kde.org/">KDE</a> · <a href="https://www.xfce.org/">XFCE</a> · <a href="https://mate-desktop.org/">MATE</a></li>
+      <li>Tiling — <a href="https://i3wm.org/">i3</a> · <a href="https://dwm.suckless.org/">dwm</a> · <a href="https://github.com/baskerville/bspwm">bspwm</a></li>
+    </ul>
+  </div>
+</div>
+
+<div class="expand-wrap">
+  <div class="expand-trigger" onclick="toggleExpand(this)">
+    <span class="arrow">▶</span>
+    Guides, vidéos et lectures
+  </div>
+  <div class="expand-body">
+    <ul>
+      <li>Arborescence — <a href="https://tldp.org/LDP/intro-linux/html/sect_03_01.html">TLDP, Introduction to Linux §3.1</a></li>
+      <li>Noyau — <a href="https://en.wikipedia.org/wiki/Linux_kernel">Wikipedia — Linux kernel</a> · <a href="https://www.youtube.com/watch?v=XypZGzWOO-U">vidéo</a></li>
+      <li>Virtualisation — <a href="https://www.virtualbox.org/">VirtualBox</a> · <a href="https://www.youtube.com/watch?v=dpJ6RiqicqI">vidéo d'installation</a></li>
+      <li>Gravure USB — <a href="https://etcher.io/">Etcher</a> · <a href="https://en.wikipedia.org/wiki/BIOS">BIOS (Wikipedia)</a></li>
+      <li>Installer Ubuntu — <a href="https://ubuntu.com/download/desktop">ISO officiels</a> · <a href="https://www.wikihow.com/Install-Ubuntu-Linux">WikiHow</a> · <a href="https://www.cnet.com/tech/computing/how-to-install-linux/">CNET</a></li>
+      <li>Installer Arch — <a href="https://wiki.archlinux.org/title/Installation_guide">Arch Wiki — Installation guide</a></li>
+      <li>Bash — <a href="https://tldp.org/LDP/abs/abs-guide.pdf">Advanced Bash-Scripting Guide (PDF)</a> · <a href="https://misc.flogisoft.com/bash/tip_colors_and_formatting">couleurs &amp; formatage (via Internet Archive)</a></li>
+      <li>Gestionnaires de paquets — <a href="https://en.wikipedia.org/wiki/APT_(software)">APT</a> · <a href="https://en.wikipedia.org/wiki/DNF_(software)">DNF</a> · <a href="https://wiki.archlinux.org/title/Pacman">Pacman</a></li>
+    </ul>
+  </div>
+</div>
+
+<div class="callout tip">
+  <div class="c-label">ET MAINTENANT ?</div>
+  Prochaine étape : la checklist finale — elle reprend tout le cours en actions cochables. Clique les cases au fur et à mesure, elle retient ton avancement.
+</div>
+`
+    },
+    {
+      id: 'checklist-maitre',
+      section: 'RÉFÉRENCES',
+      title: 'Checklist finale',
+      sub: 'Tout le cours en actions cochables — exportable en Markdown pour ta runbook.',
+      content: `
+<p>Le cours compressé en <strong>une checklist</strong>. Coche au fur et à mesure — l'état est sauvegardé automatiquement — et exporte-la (boutons en haut de page) pour la coller dans tes propres notes.</p>
+
+<div class="section-head">COMPRENDRE LINUX</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Choisir une distribution adaptée à ton usage (fixed, rolling ou spécialisée) et télécharger son ISO</li>
+  <li><input type="checkbox"> Classer de mémoire cinq window managers en floating ou tiling (GNOME, i3, dwm, KDE, bspwm)</li>
+  <li><input type="checkbox"> Identifier le gestionnaire de paquets de ta distribution (apt, dnf ou pacman)</li>
+  <li><input type="checkbox"> Exécuter ls / dans un terminal et nommer les rôles de bin, etc, home, root, lib, sys et tmp</li>
+</ul>
+
+<div class="section-head">INSTALLATION — CHEMIN VM</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Créer une machine virtuelle dans VirtualBox avec l'assistant New</li>
+  <li><input type="checkbox"> Attacher l'ISO d'installation à la VM et démarrer dessus</li>
+</ul>
+
+<div class="section-head">INSTALLATION — CHEMIN PHYSIQUE</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Flasher la clef USB avec Etcher après avoir vérifié trois fois la clef choisie</li>
+  <li><input type="checkbox"> Passer la clef USB en premier dans l'ordre de démarrage du BIOS et booter dessus</li>
+</ul>
+
+<div class="section-head">INSTALLATION — COMMUN</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Sélectionner Install dans le menu de boot et terminer l'installation du système</li>
+  <li><input type="checkbox"> Installer un premier paquet avec ton gestionnaire (apt install, dnf install ou pacman -S)</li>
+</ul>
+
+<div class="section-head">CONFIGURATION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Installer la liste de paquets de départ du cours, en remplaçant neofetch par fastfetch</li>
+  <li><input type="checkbox"> Exécuter fastfetch et vérifier qu'il affiche les infos système</li>
+  <li><input type="checkbox"> Lister ~/.config et identifier le dossier de configuration d'un programme installé</li>
+  <li><input type="checkbox"> Ouvrir ~/.bashrc dans un éditeur et repérer un réglage à modifier</li>
+  <li><input type="checkbox"> Écrire un script bash qui installe une liste de paquets, avec le shebang et le test root</li>
+  <li><input type="checkbox"> Rendre le script exécutable avec chmod +x et le lancer en root</li>
+</ul>
+
+<div class="section-head">CUSTOMISATION</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Installer un second window manager (par exemple i3) avec ton gestionnaire de paquets</li>
+  <li><input type="checkbox"> Se déconnecter, changer de session depuis l'écran de connexion et ouvrir le nouveau WM</li>
+  <li><input type="checkbox"> Lister les sessions disponibles avec ls /usr/share/xsessions/ et lire un fichier .desktop au cat</li>
+  <li><input type="checkbox"> Tester le prompt PS1 du cours dans un terminal</li>
+  <li><input type="checkbox"> Adopter le prompt en ajoutant l'export PS1 dans ~/.bashrc et recharger avec source ~/.bashrc</li>
+</ul>
+
+<div class="section-head">ALLER PLUS LOIN</div>
+<ul class="checklist">
+  <li><input type="checkbox"> Piocher un .bashrc d'exemple dans les gists du cours et le comparer au tien</li>
+  <li><input type="checkbox"> Regarder une ressource du module Exemples &amp; ressources (vidéo noyau Linux ou guide d'installation Arch)</li>
+  <li><input type="checkbox"> Sauvegarder tes dotfiles dans un gist ou un dépôt git</li>
+</ul>
+`
+    }
+  ]
+};
+</script>
+<!-- ================================================================
+     COURSE-DATA:END
+     Everything below is the generic engine. No course-specific
+     logic lives here — do not edit it for a course.
+     ================================================================ -->
+
+<script>
+(function () {
+'use strict';
+
+/* ---------- guards & normalization ---------- */
+
+var COURSE_MISSING = (typeof COURSE === 'undefined');
+var modules = [];
+var courseId = 'course';
+
+if (!COURSE_MISSING) {
+  courseId = slugify(COURSE.id || COURSE.title || 'course') || 'course';
+  var seen = {};
+  (Array.isArray(COURSE.modules) ? COURSE.modules : []).forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var id = String(m.id || ('m' + i)).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    if (!id || seen[id]) id = (id || 'm') + '-' + i;
+    seen[id] = true;
+    modules.push({
+      id: id,
+      section: m.section ? String(m.section) : '',
+      title: String(m.title || ('Page ' + (i + 1))),
+      sub: m.sub ? String(m.sub) : '',
+      eyebrow: m.eyebrow ? String(m.eyebrow) : '',
+      content: typeof m.content === 'string' ? m.content : ''
+    });
+  });
+}
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function hashText(s) {
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; }
+  return h.toString(16);
+}
+
+/* ---------- storage ---------- */
+
+var PREFIX = 'skool:';
+var KEY = PREFIX + 'progress:' + courseId;
+var THEME_KEY = PREFIX + 'theme';
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* ---------- state ---------- */
+
+var current = 0;
+var done = new Set();
+var checks = {};
+
+function loadState() {
+  var raw = storeGet(KEY);
+  if (!raw) return;
+  try {
+    var p = JSON.parse(raw);
+    if (!p || p.v !== 1) return;
+    var ids = new Set(modules.map(function (m) { return m.id; }));
+    (Array.isArray(p.done) ? p.done : []).forEach(function (id) { if (ids.has(id)) done.add(id); });
+    if (p.checks && typeof p.checks === 'object') {
+      Object.keys(p.checks).forEach(function (mid) {
+        if (ids.has(mid) && p.checks[mid] && typeof p.checks[mid] === 'object') {
+          checks[mid] = p.checks[mid];
+        }
+      });
+    }
+    if (typeof p.current === 'string' && ids.has(p.current)) {
+      current = modules.findIndex(function (m) { return m.id === p.current; });
+    }
+  } catch (e) {}
+}
+
+function save() {
+  storeSet(KEY, JSON.stringify({ v: 1, current: modules[current] ? modules[current].id : null, done: Array.from(done), checks: checks }));
+}
+
+/* ---------- theme ---------- */
+
+var THEME_PROPS = ['--accent', '--accent2', '--danger', '--success'];
+var themeMode = 'dark';
+
+function loadTheme() {
+  var saved = storeGet(THEME_KEY);
+  if (saved === 'dark' || saved === 'light') { themeMode = saved; return; }
+  themeMode = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+}
+
+function pickThemeProps(o) {
+  var out = {};
+  THEME_PROPS.forEach(function (prop) {
+    var key = prop.slice(2);
+    if (o && o[key]) out[prop] = String(o[key]);
+  });
+  return out;
+}
+
+function applyCourseTheme() {
+  var root = document.documentElement;
+  THEME_PROPS.forEach(function (prop) { root.style.removeProperty(prop); });
+  if (COURSE_MISSING || !COURSE.theme) return;
+  var base = pickThemeProps(COURSE.theme);
+  var over = (themeMode === 'light' && COURSE.theme.light) ? pickThemeProps(COURSE.theme.light)
+           : (themeMode === 'dark'  && COURSE.theme.dark)  ? pickThemeProps(COURSE.theme.dark)
+           : {};
+  Object.keys(over).forEach(function (k) { base[k] = over[k]; });
+  Object.keys(base).forEach(function (k) { root.style.setProperty(k, base[k]); });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', themeMode);
+  applyCourseTheme();
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = themeMode === 'dark' ? '☾ dark' : '☀ light';
+}
+
+function toggleTheme() {
+  themeMode = themeMode === 'dark' ? 'light' : 'dark';
+  storeSet(THEME_KEY, themeMode);
+  applyTheme();
+}
+
+/* ---------- nav ---------- */
+
+var navItems = [];
+
+function buildNav() {
+  var nav = document.getElementById('nav');
+  var frag = document.createDocumentFragment();
+  var lastSection = null;
+  navItems = [];
+  modules.forEach(function (m, i) {
+    if (m.section !== lastSection) {
+      var lbl = document.createElement('div');
+      lbl.className = 'nav-section-label';
+      lbl.textContent = m.section || 'CONTENT';
+      frag.appendChild(lbl);
+      lastSection = m.section;
+    }
+    var el = document.createElement('div');
+    el.className = 'nav-item';
+    el.innerHTML = '<span class="nav-num">' + String(i).padStart(2, '0') + '</span><span class="nav-title">' + escapeHtml(m.title) + '</span>';
+    el.addEventListener('click', function () { goTo(i); });
+    frag.appendChild(el);
+    navItems.push(el);
+  });
+  nav.innerHTML = '';
+  nav.appendChild(frag);
+}
+
+function updateNav() {
+  navItems.forEach(function (el, i) {
+    el.classList.toggle('active', i === current);
+    el.classList.toggle('done', done.has(modules[i].id));
+  });
+  var act = navItems[current];
+  if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+}
+
+function updateProgress() {
+  var n = modules.length;
+  var pct = n ? Math.round(done.size / n * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('p-pct').textContent = pct + '%';
+  document.getElementById('p-count').textContent = done.size + ' / ' + n;
+}
+
+/* ---------- routing ---------- */
+
+function readHash() {
+  var h = decodeURIComponent((location.hash || '').slice(1));
+  var idx = modules.findIndex(function (m) { return m.id === h; });
+  return idx >= 0 ? idx : null;
+}
+
+function writeHash() {
+  if (!modules[current]) return;
+  try { history.replaceState(null, '', '#' + modules[current].id); }
+  catch (e) { location.hash = modules[current].id; }
+}
+
+function goTo(i) {
+  if (i < 0 || i >= modules.length) return;
+  current = i;
+  save();
+  writeHash();
+  render();
+}
+
+/* ---------- page template ---------- */
+
+function headerHtml(m, idx) {
+  var eyebrow = m.eyebrow || ('MODULE ' + String(idx).padStart(2, '0') + (m.section ? ' / ' + m.section.toUpperCase() : ''));
+  return '<div class="module-eyebrow">' + escapeHtml(eyebrow) + '</div>'
+       + '<h1 class="module-title">' + escapeHtml(m.title) + '</h1>'
+       + (m.sub ? '<p class="module-subtitle">' + escapeHtml(m.sub) + '</p>' : '');
+}
+
+function exportBarNode() {
+  var bar = document.createElement('div');
+  bar.className = 'export-bar';
+  bar.innerHTML = '<span class="export-label">CHECKLIST EXPORT</span>'
+    + '<button class="btn small" type="button" id="btn-md">Copy Markdown</button>'
+    + '<button class="btn small" type="button" id="btn-html">Copy HTML</button>'
+    + '<button class="btn small" type="button" id="btn-dl">Download .md</button>'
+    + '<span class="export-stat" id="export-stat"></span>';
+  return bar;
+}
+
+function actionsHtml(m) {
+  var isDone = done.has(m.id);
+  var last = current === modules.length - 1;
+  return '<div class="nav-actions">'
+       + '<button class="btn" id="btn-prev">← Previous</button>'
+       + '<button class="btn complete' + (isDone ? ' is-done' : '') + '" id="btn-complete">' + (isDone ? '✓ Completed — undo' : 'Mark complete') + '</button>'
+       + '<button class="btn primary" id="btn-next"' + (last ? ' disabled' : '') + '>' + (last ? 'End of course' : 'Next →') + '</button>'
+       + '</div>';
+}
+
+function render() {
+  var m = modules[current];
+  var area = document.getElementById('content-area');
+  area.innerHTML = headerHtml(m, current) + m.content + actionsHtml(m);
+  var anchor = area.querySelector('.module-subtitle') || area.querySelector('.module-title') || area.querySelector('.module-eyebrow');
+  if (anchor && area.querySelector('ul.checklist')) {
+    anchor.insertAdjacentElement('afterend', exportBarNode());
+    wireExportButtons();
+  }
+  wirePage(m);
+  updateNav();
+  updateProgress();
+  if (area.querySelector('ul.checklist')) updateExportStat();
+  area.classList.remove('anim');
+  void area.offsetWidth;
+  area.classList.add('anim');
+  document.getElementById('main').scrollTo(0, 0);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+function wirePage(m) {
+  var area = document.getElementById('content-area');
+
+  area.querySelectorAll('input[type="checkbox"]').forEach(function (cb, i) {
+    var li = cb.closest('li');
+    var label = li ? labelOf(li) : ('box-' + i);
+    var key = hashText(m.id + '|' + label);
+    var box = checks[m.id] || {};
+    cb.checked = !!box[key];
+    cb.dataset.key = key;
+    cb.addEventListener('change', function () {
+      checks[m.id] = checks[m.id] || {};
+      checks[m.id][cb.dataset.key] = cb.checked;
+      save();
+      updateExportStat();
+    });
+  });
+
+  var prev = document.getElementById('btn-prev');
+  if (prev) {
+    prev.disabled = current === 0;
+    prev.addEventListener('click', function () { goTo(current - 1); });
+  }
+  var next = document.getElementById('btn-next');
+  if (next && !next.disabled) next.addEventListener('click', function () { goTo(current + 1); });
+  var comp = document.getElementById('btn-complete');
+  if (comp) comp.addEventListener('click', function () {
+    if (done.has(m.id)) done.delete(m.id); else done.add(m.id);
+    save();
+    render();
+  });
+}
+
+function wireExportButtons() {
+  [['btn-md', copyMarkdown], ['btn-html', copyHtmlExport], ['btn-dl', downloadMarkdown]].forEach(function (pair) {
+    var el = document.getElementById(pair[0]);
+    if (el) el.addEventListener('click', pair[1]);
+  });
+}
+
+function toggleExpand(trigger) {
+  trigger.classList.toggle('open');
+  var body = trigger.nextElementSibling;
+  if (body) body.classList.toggle('open');
+}
+
+window.toggleExpand = toggleExpand;
+
+/* ---------- checklist export ---------- */
+
+function labelOf(li) {
+  if (!li) return '';
+  var clone = li.cloneNode(true);
+  clone.querySelectorAll('input').forEach(function (n) { n.remove(); });
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function checklistGroups() {
+  var area = document.getElementById('content-area');
+  var groups = [];
+  var lastHead = '';
+  area.querySelectorAll('.section-head, ul.checklist').forEach(function (el) {
+    if (el.classList.contains('section-head')) { lastHead = el.textContent.replace(/\s+/g, ' ').trim(); return; }
+    var items = [];
+    el.querySelectorAll(':scope > li').forEach(function (li) {
+      var cb = li.querySelector('input[type="checkbox"]');
+      if (!cb) return;
+      items.push({ checked: cb.checked, text: labelOf(li) });
+    });
+    if (items.length) groups.push({ head: lastHead, items: items });
+  });
+  return groups;
+}
+
+function updateExportStat() {
+  var el = document.getElementById('export-stat');
+  if (!el) return;
+  var total = 0, checked = 0;
+  checklistGroups().forEach(function (g) {
+    g.items.forEach(function (it) { total++; if (it.checked) checked++; });
+  });
+  el.textContent = checked + ' / ' + total + ' checked';
+}
+
+function markdownFromGroups(groups, m) {
+  var out = '# ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + '\n';
+  groups.forEach(function (g) {
+    out += '\n';
+    if (g.head) out += '## ' + g.head + '\n';
+    g.items.forEach(function (it) {
+      out += '- [' + (it.checked ? 'x' : ' ') + '] ' + it.text + '\n';
+    });
+  });
+  return out;
+}
+
+function htmlFromGroups(groups, m) {
+  var date = new Date().toISOString().slice(0, 10);
+  var out = '<!-- exported from skool | ' + (COURSE ? COURSE.title : 'Course') + ' — ' + m.title + ' | ' + date + ' -->\n';
+  groups.forEach(function (g) {
+    if (g.head) out += '<h3>' + escapeHtml(g.head) + '</h3>\n';
+    out += '<ul class="checklist">\n';
+    g.items.forEach(function (it) {
+      out += '  <li><input type="checkbox"' + (it.checked ? ' checked' : '') + '> ' + escapeHtml(it.text) + '</li>\n';
+    });
+    out += '</ul>\n';
+  });
+  return out;
+}
+
+function copyMarkdown() {
+  var m = modules[current];
+  copyText(markdownFromGroups(checklistGroups(), m), 'Markdown');
+}
+
+function copyHtmlExport() {
+  var m = modules[current];
+  copyText(htmlFromGroups(checklistGroups(), m), 'HTML');
+}
+
+function downloadMarkdown() {
+  var m = modules[current];
+  var name = courseId + '-' + m.id + '-checklist.md';
+  var blob = new Blob([markdownFromGroups(checklistGroups(), m)], { type: 'text/markdown' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+  toast('Downloaded ' + name);
+}
+
+/* ---------- clipboard ---------- */
+
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(
+      function () { toast(label + ' copied to clipboard'); },
+      function () { openCopyModal(text, label); }
+    );
+    return;
+  }
+  openCopyModal(text, label);
+}
+
+function openCopyModal(text, label) {
+  var overlay = document.getElementById('copy-modal');
+  document.getElementById('copy-title').textContent = (label || 'Copy') + ' — clipboard blocked, manual copy';
+  var ta = document.getElementById('copy-textarea');
+  ta.value = text;
+  overlay.hidden = false;
+  ta.focus();
+  ta.select();
+}
+
+function closeModal() { document.getElementById('copy-modal').hidden = true; }
+
+function retryCopy() {
+  var ta = document.getElementById('copy-textarea');
+  ta.focus();
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  toast(ok ? 'Copied' : 'Copy failed — select all and copy manually');
+  if (ok) closeModal();
+}
+
+/* ---------- toast ---------- */
+
+var toastTimer = null;
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+}
+
+/* ---------- reset ---------- */
+
+function resetProgress() {
+  if (!window.confirm('Reset all progress for this course (completed pages + every checkbox)?')) return;
+  done.clear();
+  checks = {};
+  current = 0;
+  storeDel(KEY);
+  writeHash();
+  render();
+  toast('Progress reset');
+}
+
+/* ---------- error screen ---------- */
+
+function showError(msg) {
+  document.getElementById('sidebar-label').textContent = 'SKOOL';
+  document.getElementById('sidebar-title').textContent = 'no course loaded';
+  var area = document.getElementById('content-area');
+  area.innerHTML = '<div class="module-eyebrow">TEMPLATE ERROR</div>'
+    + '<h1 class="module-title">No course data</h1>'
+    + '<p class="module-subtitle">The engine found nothing to render.</p>'
+    + '<div class="callout warn"><div class="c-label">WHAT TO DO</div>' + escapeHtml(msg) + '</div>';
+}
+
+/* ---------- keyboard ---------- */
+
+document.addEventListener('keydown', function (e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') goTo(current + 1);
+  else if (e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+window.addEventListener('hashchange', function () {
+  var idx = readHash();
+  if (idx !== null && idx !== current) goTo(idx);
+});
+
+/* ---------- init ---------- */
+
+function init() {
+  loadTheme();
+  applyTheme();
+  document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+  document.getElementById('hamburger').addEventListener('click', function () {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+  document.getElementById('copy-close').addEventListener('click', closeModal);
+  document.getElementById('copy-retry').addEventListener('click', retryCopy);
+  if (COURSE_MISSING || !modules.length) {
+    showError('Define a course between the COURSE-DATA:START / COURSE-DATA:END markers: const COURSE = { id, label, title, theme, modules: [...] }. The demo block in a fresh copy of template.html is a full example.');
+    return;
+  }
+  document.getElementById('sidebar-label').textContent = COURSE.label || 'COURSE';
+  document.getElementById('sidebar-title').textContent = COURSE.title || 'Untitled course';
+  document.title = COURSE.title || 'skool';
+  loadState();
+  var fromHash = readHash();
+  if (fromHash !== null) current = fromHash;
+  buildNav();
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+  render();
+}
+
+init();
+
+})();
+</script>
+</body>
+</html>
