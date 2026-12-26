@@ -51,6 +51,7 @@ system and it should work. One `SKILL.md` + one README each, built on
 | [`skills/blog-helper`](skills/blog-helper/) | my blog post review agent — flags lines to redo (never rewrites a sentence), preps the LinkedIn post + the on-demand HN title, and reminds me to ship both (LinkedIn Tue 8:00, HN a few days later around 11:15). interactive: runs only the part asked for |
 | [`skills/ttp-card-generator`](skills/ttp-card-generator/) | card generator for any pentest TTP knowledge vault — hand it a technique title, a CTF write-up, or a vuln write-up; it classifies against the vault's own sections, merges rather than duplicates, researches what it doesn't know, and writes a template-clean card |
 | [`skills/paperco`](skills/paperco/) | fictional company website generator — cold / seeded / profile-driven; ships a fresh project dir with profile.json + one self-contained .html per page, forms fire real POSTs into the void and always show success |
+| [`skills/fl3xsec`](skills/fl3xsec/) | pentest session diagram builder — paste any-tool scrollback (nmap, msf, netexec, anything), get a SESSION object that renders as network / attack-chain / kill-chain / timeline diagrams in the fl3xsec template. the LLM parses, the engine draws |
 
 ## The course catalog
 
@@ -76,11 +77,11 @@ picker is live on GitHub Pages.
 
 ## The vibe tax
 
-Every vibecoded tool carries its price tag in its own README — the
+Every vibecoded tool carries its price/usage tag in its own README — the
 *"It cost me X$ to vibecode!"* line. This repo doubles as my ledger of what
 an AI actually charges to turn a conversation into a working tool.
 
-| Tool | Vibe tax | Model | What it is |
+| Tool | Vibe tax / usage | Model | What it is |
 |---|---|---|---|
 | [`vibe/aspx-webshell`](vibe/aspx-webshell/) | 0.30$ | GLM-5.3 | single-file ASPX command console for IIS |
 | [`vibe/aspx-webshell (hacker elite version)`](vibe/aspx-webshell/) | 0.09$ | GLM-5.3 | the cringe edition of the same shell |
@@ -90,7 +91,8 @@ an AI actually charges to turn a conversation into a working tool.
 | [`vibe/skool`](vibe/skool/) | 0.73$ | GLM-5.3 | single-file course template — paste an AI-generated course in, get TOC + progress + session memory + checklist export out |
 | [`vibe/dossier`](vibe/dossier/) | 0.50$ | GLM-5.3 | single-file pentest report template — paste report-writer output in, get a branded print-ready PDF out (auto TOC, CVSS recompute, swappable corporate themes) |
 | [`vibe/nmap-crunch`](vibe/nmap-crunch/) | 0.01$ | GLM-5.3 | nmap `-oN` output → one compact record per open port (the *lol have fun* one — prompt was literally "do whatever you want") |
-| **Total** | **5.77$** | |
+| [`vibe/fl3xsec`](vibe/fl3xsec/) | 85% of my GLM-5.3 sub | GLM-5.3 | single-file pentest session diagram engine — the fl3xsec skill parses any-tool scrollback into a SESSION object, this lays it out as network / attack-chain / kill-chain / timeline SVG diagrams with swappable themes and a raw-evidence audit (the 2024 idea, finally real) |
+| **Total** | **5.77$ + 85% of a GLM-5.3 sub** | |
 
 ### The bigger-project vibe tax
 
@@ -106,7 +108,7 @@ reviewing every batch, making the judgment calls, and fixing the bugs
 the AI gets stuck on myself, because babysitting the loop is cheaper
 than letting it burn tokens spiraling on a problem.
 
-| Project | Vibe tax | Model | What it is |
+| Project | Vibe tax / usage | Model | What it is |
 |---|---|---|---|
 | [`projects/rewrite-of-my-whole-obsidian-db`](projects/rewrite-of-my-whole-obsidian-db/) | 20$ | GLM-5.3 | fully integrated agentic rebuild from 0 of my TTP vault — fed it my whole Obsidian DB, it re-derived the full checklist on its own: 392 normalized TTP cards, lint + views tooling, engagement templates |
 | [`projects/website-to-markdown-project`](projects/website-to-markdown-project/) | 10$ | GLM-5.3 | my whole blog (86 hand-written HTML pages) ported to Obsidian markdown — batch converter, asset ripper, auditor + a 220-URL live-check |

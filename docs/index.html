@@ -324,6 +324,14 @@ const PROJECTS = [
     url: "https://github.com/p4p1/sh4rk-AI/tree/main/vibe/nmap-crunch",
     accent: "#e08a3c",
   },
+  {
+    title: "fl3xsec",
+    shot: "shots/fl3xsec.png",
+    one: "Single-file pentest session diagram engine — the fl3xsec skill parses any-tool scrollback into a SESSION object, this lays it out as network / attack-chain / kill-chain / timeline SVG diagrams. Swappable themes, embedded raw evidence, quote-existence audit. The 2024 canvas+eval idea, finally done right.",
+    tax: "85% of my GLM-5.3 sub",
+    url: "https://github.com/p4p1/sh4rk-AI/tree/main/vibe/fl3xsec",
+    accent: "#6bb5d0",
+  },
 ];
 const projectsGrid = document.getElementById("projects-grid");
 for (const p of PROJECTS) {
@@ -337,7 +345,7 @@ for (const p of PROJECTS) {
     <div class="body">
       <h2>${p.title}</h2>
       <div class="one">${p.one}</div>
-      <div class="meta"><span class="chip hot">${p.tax} vibe tax</span></div>
+      <div class="meta"><span class="chip hot">${p.tax} vibe tax / usage</span></div>
       <div class="launch">view on github &rarr;</div>
     </div>`;
   projectsGrid.appendChild(a);
@@ -373,6 +381,12 @@ const SKILLS = [
     one: "Fictional company website generator — feed it a name, an industry, or nothing at all. Ships a profile.json plus self-contained pages whose forms fire real POSTs into the void and always show success.",
     url: "https://github.com/p4p1/sh4rk-AI/tree/main/skills/paperco",
     accent: "#e8a87c",
+  },
+  {
+    title: "fl3xsec",
+    one: "Pentest session diagram builder — paste terminal scrollback from any tools and get the data object behind the fl3xsec single-file diagram engine: network, attack chain, kill chain, timeline. Any command works: the contract is tool-agnostic, the LLM parses, the engine draws.",
+    url: "https://github.com/p4p1/sh4rk-AI/tree/main/skills/fl3xsec",
+    accent: "#6bb5d0",
   },
 ];
 const skillsGrid = document.getElementById("skills-grid");
